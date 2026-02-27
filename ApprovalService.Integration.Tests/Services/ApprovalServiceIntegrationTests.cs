@@ -3,6 +3,7 @@ using Mapster;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
 using ApprovalService.Application.DTO;
+using ApprovalService.Application.Interfaces;
 using ApprovalService.Application.Mapper;
 using ApprovalService.Domain.Enums;
 using ApprovalService.Domain.Models;
@@ -16,6 +17,7 @@ namespace ApprovalService.Integration.Tests.Services;
 public class ApprovalServiceIntegrationTests : IDisposable
 {
     private readonly AppDbContext _context;
+    private readonly IIntegrationEventPublisher _eventPublisher;
     private readonly ApprovalServiceImpl _sut;
 
     public ApprovalServiceIntegrationTests()
@@ -28,7 +30,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var mapper = new ServiceMapper(serviceProvider, config);
 
         var logger = Substitute.For<ILogger<ApprovalServiceImpl>>();
-        _sut = new ApprovalServiceImpl(_context, mapper, logger);
+        _eventPublisher = Substitute.For<IIntegrationEventPublisher>();
+        _sut = new ApprovalServiceImpl(_context, mapper, logger, _eventPublisher);
     }
 
     public void Dispose()

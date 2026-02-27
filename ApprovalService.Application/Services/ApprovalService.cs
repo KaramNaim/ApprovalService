@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
+using ApprovalService.Contracts.Events;
 using ApprovalService.Domain.Common;
 using ApprovalService.Domain.Enums;
 using ApprovalService.Domain.Interfaces.Common;
@@ -17,12 +18,15 @@ public class ApprovalService : IApprovalService
     private readonly IAppDbContext _context;
     private readonly IMapper _mapper;
     private readonly ILogger<ApprovalService> _logger;
+    private readonly IIntegrationEventPublisher _eventPublisher;
 
-    public ApprovalService(IAppDbContext context, IMapper mapper, ILogger<ApprovalService> logger)
+    public ApprovalService(IAppDbContext context, IMapper mapper, ILogger<ApprovalService> logger,
+        IIntegrationEventPublisher eventPublisher)
     {
         _context = context;
         _mapper = mapper;
         _logger = logger;
+        _eventPublisher = eventPublisher;
     }
 
     public async Task<ResponseModel<Guid>> Submit(CreateApprovalRequestModel model)
@@ -107,6 +111,22 @@ public class ApprovalService : IApprovalService
 
         await _context.SaveChangesAsync();
 
+        // Publish event to notify downstream services when fully approved
+        if (request.Status == ApprovalStatus.Approved)
+        {
+            await _eventPublisher.PublishAsync(new ApprovalApproved
+            {
+                ApprovalRequestId = request.Id,
+                EntityType = request.EntityType.ToString(),
+                EntityId = request.EntityId,
+                ApprovedBy = model.DecidedByUserId,
+                CorrelationId = request.CorrelationId,
+                Timestamp = DateTime.UtcNow
+            });
+
+            _logger.LogInformation("Published ApprovalApproved event for {ApprovalRequestId}", request.Id);
+        }
+
         _logger.LogInformation("Approval request {ApprovalRequestId} approved by {UserId}. Status: {Status}",
             request.Id, model.DecidedByUserId, request.Status);
 
@@ -137,6 +157,20 @@ public class ApprovalService : IApprovalService
             model.Reason, model.IpAddress, request.CorrelationId);
 
         await _context.SaveChangesAsync();
+
+        // Publish event to notify downstream services
+        await _eventPublisher.PublishAsync(new ApprovalRejected
+        {
+            ApprovalRequestId = request.Id,
+            EntityType = request.EntityType.ToString(),
+            EntityId = request.EntityId,
+            RejectedBy = model.DecidedByUserId,
+            Reason = model.Reason ?? string.Empty,
+            CorrelationId = request.CorrelationId,
+            Timestamp = DateTime.UtcNow
+        });
+
+        _logger.LogInformation("Published ApprovalRejected event for {ApprovalRequestId}", request.Id);
 
         _logger.LogInformation("Approval request {ApprovalRequestId} rejected by {UserId}. Reason: {Reason}",
             request.Id, model.DecidedByUserId, model.Reason);

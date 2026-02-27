@@ -1,12 +1,8 @@
 using MassTransit;
 using Microsoft.Extensions.Logging;
+using ApprovalService.Application.Interfaces;
 
 namespace ApprovalService.Infrastructure.Messaging.Publishers;
-
-public interface IIntegrationEventPublisher
-{
-    Task PublishAsync<T>(T @event, CancellationToken cancellationToken = default) where T : class;
-}
 
 public class IntegrationEventPublisher : IIntegrationEventPublisher
 {

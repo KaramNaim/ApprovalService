@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Logging;
 using ApprovalService.Application.DTO;
+using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Enums;
 using ApprovalService.Domain.Interfaces.Common;
 using ApprovalService.Domain.Models;
@@ -18,6 +19,7 @@ public class ApprovalServiceTests
     private readonly IAppDbContext _context;
     private readonly IMapper _mapper;
     private readonly ILogger<ApprovalServiceImpl> _logger;
+    private readonly IIntegrationEventPublisher _eventPublisher;
     private readonly ApprovalServiceImpl _sut;
 
     public ApprovalServiceTests()
@@ -25,7 +27,8 @@ public class ApprovalServiceTests
         _context = Substitute.For<IAppDbContext>();
         _mapper = Substitute.For<IMapper>();
         _logger = Substitute.For<ILogger<ApprovalServiceImpl>>();
-        _sut = new ApprovalServiceImpl(_context, _mapper, _logger);
+        _eventPublisher = Substitute.For<IIntegrationEventPublisher>();
+        _sut = new ApprovalServiceImpl(_context, _mapper, _logger, _eventPublisher);
     }
 
     #region Approve

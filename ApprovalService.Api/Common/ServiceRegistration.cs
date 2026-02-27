@@ -5,10 +5,12 @@ using Microsoft.EntityFrameworkCore;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Application.Services;
 using ApprovalService.Domain.Interfaces.Common;
+using ApprovalService.Infrastructure.BackgroundJobs;
 using ApprovalService.Infrastructure.Context;
 using ApprovalService.Infrastructure.Messaging.Consumers;
 using ApprovalService.Infrastructure.Messaging.Publishers;
 using ApprovalService.Infrastructure.Messaging.Saga;
+using IIntegrationEventPublisher = ApprovalService.Application.Interfaces.IIntegrationEventPublisher;
 using System.Reflection;
 
 namespace ApprovalService.Api.Common;
@@ -84,6 +86,10 @@ public static class ServiceRegistration
             document.Version = "v1";
             document.Description = "API documentation for ApprovalService - Maker-Checker approval workflows";
         });
+
+        // Approval Expiry Background Service
+        services.Configure<ApprovalExpiryOptions>(configuration.GetSection(ApprovalExpiryOptions.SectionName));
+        services.AddHostedService<ApprovalExpiryBackgroundService>();
 
         // Response Compression
         services.AddResponseCompression(options =>

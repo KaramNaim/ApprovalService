@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ApprovalService.Domain\ApprovalService.Domain.csproj" />
+    <ProjectReference Include="..\ApprovalService.Contracts\ApprovalService.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
