@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="ApprovalService.Api/ApprovalService.Api.csproj" />
+  <Project Path="ApprovalService.Application.Tests/ApprovalService.Application.Tests.csproj" />
+  <Project Path="ApprovalService.Application/ApprovalService.Application.csproj" />
+  <Project Path="ApprovalService.Contracts/ApprovalService.Contracts.csproj" />
+  <Project Path="ApprovalService.Domain.Tests/ApprovalService.Domain.Tests.csproj" />
+  <Project Path="ApprovalService.Domain/ApprovalService.Domain.csproj" />
+  <Project Path="ApprovalService.Infrastructure/ApprovalService.Infrastructure.csproj" />
+  <Project Path="ApprovalService.Integration.Tests/ApprovalService.Integration.Tests.csproj" />
+</Solution>

@@ -1,0 +1,22 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using ApprovalService.Domain.Models;
+
+namespace ApprovalService.Domain.Interfaces.Common;
+
+public interface IAppDbContext
+{
+    #region DbSets
+    DbSet<ApprovalRequest> ApprovalRequests { get; }
+    DbSet<ApprovalDecision> ApprovalDecisions { get; }
+    DbSet<ApprovalPolicy> ApprovalPolicies { get; }
+    DbSet<ApprovalAuditLog> ApprovalAuditLogs { get; }
+    #endregion
+
+    #region EF Core
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+    Task CommitTransactionAsync(CancellationToken cancellationToken = default);
+    Task RollbackTransactionAsync(CancellationToken cancellationToken = default);
+    #endregion
+}

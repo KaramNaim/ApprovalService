@@ -1,0 +1,104 @@
+using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using ApprovalService.Application.DTO;
+using ApprovalService.Application.Interfaces;
+using ApprovalService.Domain.Common;
+using ApprovalService.Domain.Enums;
+using ApprovalService.Domain.Interfaces.Common;
+using ApprovalService.Domain.Models;
+
+namespace ApprovalService.Application.Services;
+
+public class ApprovalPolicyService : IApprovalPolicyService
+{
+    private readonly IAppDbContext _context;
+    private readonly IMapper _mapper;
+    private readonly ILogger<ApprovalPolicyService> _logger;
+
+    public ApprovalPolicyService(IAppDbContext context, IMapper mapper, ILogger<ApprovalPolicyService> logger)
+    {
+        _context = context;
+        _mapper = mapper;
+        _logger = logger;
+    }
+
+    public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model)
+    {
+        // Check if active policy already exists for this entity type
+        var existing = await _context.ApprovalPolicies
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.EntityType == model.EntityType && p.IsActive == true);
+
+        if (existing != null)
+            return ResponseModel<Guid>.IsError(Error.DuplicateEntry);
+
+        var policy = _mapper.Map<ApprovalPolicy>(model);
+        policy.Id = Guid.NewGuid();
+        policy.IsActive = true;
+        policy.CreatedOn = DateTime.UtcNow;
+
+        await _context.ApprovalPolicies.AddAsync(policy);
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Approval policy {PolicyId} created for {EntityType}", policy.Id, model.EntityType);
+
+        return ResponseModel<Guid>.IsSuccess(policy.Id);
+    }
+
+    public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model)
+    {
+        var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == model.Id);
+
+        if (policy == null)
+            return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        policy.Mode = model.Mode;
+        policy.RequiredApprovals = model.RequiredApprovals;
+        policy.MaxLevel = model.MaxLevel;
+        policy.ModifiedOn = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        return ResponseModel<bool>.IsSuccess(true);
+    }
+
+    public async Task<ResponseModel<ApprovalPolicyDetailsModel>> GetByEntityType(ApprovalEntityType entityType)
+    {
+        var policy = await _context.ApprovalPolicies
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.EntityType == entityType && p.IsActive == true);
+
+        if (policy == null)
+            return ResponseModel<ApprovalPolicyDetailsModel>.IsError(Error.EntityNotFound);
+
+        var dto = _mapper.Map<ApprovalPolicyDetailsModel>(policy);
+        return ResponseModel<ApprovalPolicyDetailsModel>.IsSuccess(dto);
+    }
+
+    public async Task<ResponseModel<List<ApprovalPolicyDetailsModel>>> GetAll()
+    {
+        var policies = await _context.ApprovalPolicies
+            .AsNoTracking()
+            .OrderBy(p => p.EntityType)
+            .ToListAsync();
+
+        var dtos = _mapper.Map<List<ApprovalPolicyDetailsModel>>(policies);
+        return ResponseModel<List<ApprovalPolicyDetailsModel>>.IsSuccess(dtos);
+    }
+
+    public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive)
+    {
+        var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == id);
+
+        if (policy == null)
+            return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        policy.IsActive = isActive;
+        policy.ModifiedOn = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        return ResponseModel<bool>.IsSuccess(true);
+    }
+}

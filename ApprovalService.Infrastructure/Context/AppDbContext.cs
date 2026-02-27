@@ -1,0 +1,26 @@
+using Microsoft.EntityFrameworkCore;
+using ApprovalService.Domain.Models;
+
+namespace ApprovalService.Infrastructure.Context;
+
+public partial class AppDbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<ApprovalRequest> ApprovalRequests { get; set; }
+    public DbSet<ApprovalDecision> ApprovalDecisions { get; set; }
+    public DbSet<ApprovalPolicy> ApprovalPolicies { get; set; }
+    public DbSet<ApprovalAuditLog> ApprovalAuditLogs { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        OnModelCreatingPartial(modelBuilder);
+    }
+
+    partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
+}
