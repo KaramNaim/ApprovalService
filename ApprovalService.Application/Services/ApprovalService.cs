@@ -109,9 +109,8 @@ public class ApprovalService : IApprovalService
             previousStatus, request.Status.ToString(),
             model.Reason, model.IpAddress, request.CorrelationId);
 
-        await _context.SaveChangesAsync();
-
-        // Publish event to notify downstream services when fully approved
+        // Publish event BEFORE SaveChanges so MassTransit Outbox captures it
+        // in the same DB transaction — ensuring atomicity (no lost events)
         if (request.Status == ApprovalStatus.Approved)
         {
             await _eventPublisher.PublishAsync(new ApprovalApproved
@@ -125,6 +124,16 @@ public class ApprovalService : IApprovalService
             });
 
             _logger.LogInformation("Published ApprovalApproved event for {ApprovalRequestId}", request.Id);
+        }
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            _logger.LogWarning(ex, "Concurrency conflict while approving request {ApprovalRequestId}. Another user may have modified it.", request.Id);
+            return ResponseModel<bool>.IsError(Error.ConcurrencyConflict);
         }
 
         _logger.LogInformation("Approval request {ApprovalRequestId} approved by {UserId}. Status: {Status}",
@@ -156,9 +165,8 @@ public class ApprovalService : IApprovalService
             previousStatus, request.Status.ToString(),
             model.Reason, model.IpAddress, request.CorrelationId);
 
-        await _context.SaveChangesAsync();
-
-        // Publish event to notify downstream services
+        // Publish event BEFORE SaveChanges so MassTransit Outbox captures it
+        // in the same DB transaction — ensuring atomicity (no lost events)
         await _eventPublisher.PublishAsync(new ApprovalRejected
         {
             ApprovalRequestId = request.Id,
@@ -171,6 +179,16 @@ public class ApprovalService : IApprovalService
         });
 
         _logger.LogInformation("Published ApprovalRejected event for {ApprovalRequestId}", request.Id);
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            _logger.LogWarning(ex, "Concurrency conflict while rejecting request {ApprovalRequestId}. Another user may have modified it.", request.Id);
+            return ResponseModel<bool>.IsError(Error.ConcurrencyConflict);
+        }
 
         _logger.LogInformation("Approval request {ApprovalRequestId} rejected by {UserId}. Reason: {Reason}",
             request.Id, model.DecidedByUserId, model.Reason);

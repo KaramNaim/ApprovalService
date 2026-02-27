@@ -34,5 +34,6 @@ public enum Error
     // Infrastructure (1500-1599)
     DatabaseError = 1500,
     MessagingError = 1501,
-    ExternalServiceError = 1502
+    ExternalServiceError = 1502,
+    ConcurrencyConflict = 1503
 }

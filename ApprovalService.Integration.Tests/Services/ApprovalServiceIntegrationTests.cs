@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Application.Mapper;
+using ApprovalService.Contracts.Events;
 using ApprovalService.Domain.Enums;
 using ApprovalService.Domain.Models;
 using ApprovalService.Infrastructure.Context;
@@ -374,6 +375,248 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var afterSecond = await _context.ApprovalRequests.FindAsync(submitResult.Result);
         afterSecond!.Status.Should().Be(ApprovalStatus.Approved);
         afterSecond.CompletedAt.Should().NotBeNull();
+    }
+
+    #endregion
+
+    #region Event Publishing
+
+    [Fact]
+    public async Task Approve_WhenFullyApproved_PublishesApprovalApprovedEvent()
+    {
+        var submitResult = await _sut.Submit(CreateSubmitModel());
+
+        await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1
+        });
+
+        await _eventPublisher.Received(1).PublishAsync(
+            Arg.Is<ApprovalApproved>(e =>
+                e.ApprovalRequestId == submitResult.Result
+                && e.ApprovedBy == "checker-1"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Approve_WhenPartiallyApproved_DoesNotPublishEvent()
+    {
+        _context.ApprovalPolicies.Add(new ApprovalPolicy
+        {
+            Id = Guid.NewGuid(),
+            EntityType = ApprovalEntityType.WalletAdjustment,
+            Mode = ApprovalMode.Multi,
+            RequiredApprovals = 2,
+            MaxLevel = 2,
+            IsActive = true,
+            CreatedOn = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        var submitResult = await _sut.Submit(CreateSubmitModel(
+            entityId: "wallet-1", entityType: ApprovalEntityType.WalletAdjustment));
+
+        await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1
+        });
+
+        // Only 1 of 2 approvals — should NOT publish ApprovalApproved
+        await _eventPublisher.DidNotReceive().PublishAsync(
+            Arg.Any<ApprovalApproved>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Reject_PublishesApprovalRejectedEvent()
+    {
+        var submitResult = await _sut.Submit(CreateSubmitModel());
+
+        await _sut.Reject(new RejectRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1,
+            Reason = "Fraudulent"
+        });
+
+        await _eventPublisher.Received(1).PublishAsync(
+            Arg.Is<ApprovalRejected>(e =>
+                e.ApprovalRequestId == submitResult.Result
+                && e.RejectedBy == "checker-1"
+                && e.Reason == "Fraudulent"),
+            Arg.Any<CancellationToken>());
+    }
+
+    #endregion
+
+    #region Duplicate Approval Guard
+
+    [Fact]
+    public async Task Approve_SameUserTwice_ReturnsDuplicateApprovalError()
+    {
+        _context.ApprovalPolicies.Add(new ApprovalPolicy
+        {
+            Id = Guid.NewGuid(),
+            EntityType = ApprovalEntityType.BulkPayout,
+            Mode = ApprovalMode.Multi,
+            RequiredApprovals = 3,
+            MaxLevel = 3,
+            IsActive = true,
+            CreatedOn = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        var submitResult = await _sut.Submit(CreateSubmitModel(entityId: "dup-test"));
+
+        await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1
+        });
+
+        var duplicateResult = await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1
+        });
+
+        duplicateResult.Success.Should().BeFalse();
+        duplicateResult.Message.Should().Be(Error.DuplicateApproval.ToString());
+    }
+
+    #endregion
+
+    #region Reject Audit Log
+
+    [Fact]
+    public async Task Reject_WritesAuditLog()
+    {
+        var submitResult = await _sut.Submit(CreateSubmitModel());
+
+        await _sut.Reject(new RejectRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1,
+            Reason = "Suspicious"
+        });
+
+        var logs = _context.ApprovalAuditLogs
+            .Where(l => l.ApprovalRequestId == submitResult.Result)
+            .OrderBy(l => l.PerformedAt)
+            .ToList();
+
+        logs.Should().HaveCount(2);
+        logs[1].Action.Should().Be("Rejected");
+        logs[1].PerformedBy.Should().Be("checker-1");
+    }
+
+    #endregion
+
+    #region Full Workflow — Hierarchy
+
+    [Fact]
+    public async Task FullWorkflow_HierarchyMode_RequiresSequentialLevelApprovals()
+    {
+        _context.ApprovalPolicies.Add(new ApprovalPolicy
+        {
+            Id = Guid.NewGuid(),
+            EntityType = ApprovalEntityType.FloatAdjustment,
+            Mode = ApprovalMode.Hierarchy,
+            RequiredApprovals = 3,
+            MaxLevel = 3,
+            IsActive = true,
+            CreatedOn = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        var submitResult = await _sut.Submit(CreateSubmitModel(
+            entityId: "float-1", entityType: ApprovalEntityType.FloatAdjustment));
+
+        // Level 1 — Supervisor
+        await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "supervisor-1",
+            DecidedByRole = "Supervisor",
+            Level = 1
+        });
+        var afterL1 = await _context.ApprovalRequests.FindAsync(submitResult.Result);
+        afterL1!.Status.Should().Be(ApprovalStatus.PartiallyApproved);
+        afterL1.CurrentLevel.Should().Be(1);
+
+        // Level 2 — Manager
+        await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "manager-1",
+            DecidedByRole = "Manager",
+            Level = 2
+        });
+        var afterL2 = await _context.ApprovalRequests.FindAsync(submitResult.Result);
+        afterL2!.Status.Should().Be(ApprovalStatus.PartiallyApproved);
+        afterL2.CurrentLevel.Should().Be(2);
+
+        // Level 3 — Finance Head
+        await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "finance-head-1",
+            DecidedByRole = "FinanceHead",
+            Level = 3
+        });
+        var afterL3 = await _context.ApprovalRequests.FindAsync(submitResult.Result);
+        afterL3!.Status.Should().Be(ApprovalStatus.Approved);
+        afterL3.CompletedAt.Should().NotBeNull();
+
+        // Verify event published only on final approval
+        await _eventPublisher.Received(1).PublishAsync(
+            Arg.Is<ApprovalApproved>(e => e.ApprovalRequestId == submitResult.Result),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HierarchyMode_SkipLevel_ReturnsInvalidStateTransition()
+    {
+        _context.ApprovalPolicies.Add(new ApprovalPolicy
+        {
+            Id = Guid.NewGuid(),
+            EntityType = ApprovalEntityType.ManualReversal,
+            Mode = ApprovalMode.Hierarchy,
+            RequiredApprovals = 2,
+            MaxLevel = 2,
+            IsActive = true,
+            CreatedOn = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        var submitResult = await _sut.Submit(CreateSubmitModel(
+            entityId: "reversal-1", entityType: ApprovalEntityType.ManualReversal));
+
+        // Skip level 1, try level 2 directly
+        var result = await _sut.Approve(new ApproveRequestModel
+        {
+            ApprovalRequestId = submitResult.Result,
+            DecidedByUserId = "manager-1",
+            DecidedByRole = "Manager",
+            Level = 2
+        });
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Be(Error.InvalidStateTransition.ToString());
     }
 
     #endregion
