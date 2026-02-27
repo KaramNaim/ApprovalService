@@ -1,0 +1,71 @@
+using ApprovalService.Api.Common;
+using Scalar.AspNetCore;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Configuration sources
+builder.Configuration.AddEnvironmentVariables();
+
+// 2. Custom services (DB, MassTransit, Compression, OpenAPI)
+builder.Services.RegisterServices(builder.Configuration);
+builder.Services.RegisterMapper();
+builder.Services.RegisterValidators();
+
+// 3. HttpContextAccessor
+builder.Services.AddHttpContextAccessor();
+
+// 4. Exception handling
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// 5. Logging
+builder.Logging.RegisterSerilog(builder.Configuration);
+builder.Host.UseSerilog();
+
+// 6. Controllers
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+
+// 7. Health Checks
+builder.Services.RegisterHealthChecks(builder.Configuration);
+
+// 8. CORS - whitlisting origins from configuration
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("CorsPolicy",
+        corsBuilder => corsBuilder.AllowAnyHeader()
+                                  .AllowAnyMethod()
+                                  .AllowCredentials()
+                                  .WithOrigins(allowedOrigins));
+});
+
+var app = builder.Build();
+
+// Middleware pipeline
+app.UseExceptionHandler();
+app.UseSerilogRequestLogging();
+
+// API docs
+if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
+{
+    app.UseOpenApi(options =>
+    {
+        options.Path = "/openapi/{documentName}.json";
+    });
+
+    app.MapScalarApiReference(opt =>
+    {
+        opt.Title = "ApprovalService Docs";
+        opt.Theme = ScalarTheme.DeepSpace;
+        opt.HideModels = true;
+    });
+}
+
+app.UseCors("CorsPolicy");
+app.UseHttpsRedirection();
+app.UseResponseCompression();
+app.MapControllers();
+app.MapHealthChecks("/health");
+
+app.Run();

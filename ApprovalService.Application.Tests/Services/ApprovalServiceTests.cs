@@ -1,0 +1,111 @@
+#nullable enable
+using FluentAssertions;
+using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.Extensions.Logging;
+using ApprovalService.Application.DTO;
+using ApprovalService.Domain.Enums;
+using ApprovalService.Domain.Interfaces.Common;
+using ApprovalService.Domain.Models;
+using NSubstitute;
+using ApprovalServiceImpl = ApprovalService.Application.Services.ApprovalService;
+
+namespace ApprovalService.Application.Tests.Services;
+
+public class ApprovalServiceTests
+{
+    private readonly IAppDbContext _context;
+    private readonly IMapper _mapper;
+    private readonly ILogger<ApprovalServiceImpl> _logger;
+    private readonly ApprovalServiceImpl _sut;
+
+    public ApprovalServiceTests()
+    {
+        _context = Substitute.For<IAppDbContext>();
+        _mapper = Substitute.For<IMapper>();
+        _logger = Substitute.For<ILogger<ApprovalServiceImpl>>();
+        _sut = new ApprovalServiceImpl(_context, _mapper, _logger);
+    }
+
+    #region Approve
+
+    [Fact]
+    public async Task Approve_WhenRequestNotFound_ReturnsEntityNotFoundError()
+    {
+        var model = new ApproveRequestModel
+        {
+            ApprovalRequestId = Guid.NewGuid(),
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1
+        };
+
+        var dbSet = TestDbSetFactory.CreateMockDbSet(new List<ApprovalRequest>());
+        _context.ApprovalRequests.Returns(dbSet);
+
+        var result = await _sut.Approve(model);
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Be(Error.EntityNotFound.ToString());
+    }
+
+    [Fact]
+    public async Task Approve_WhenMakerEqualsChecker_ReturnsMakerCheckerViolation()
+    {
+        var requestId = Guid.NewGuid();
+        var request = new ApprovalRequest
+        {
+            Id = requestId,
+            RequestedByUserId = "user-A",
+            Status = ApprovalStatus.Pending,
+            Mode = ApprovalMode.Single,
+            RequiredApprovals = 1,
+            CurrentLevel = 0,
+            Decisions = new List<ApprovalDecision>()
+        };
+
+        var model = new ApproveRequestModel
+        {
+            ApprovalRequestId = requestId,
+            DecidedByUserId = "user-A",
+            DecidedByRole = "Approver",
+            Level = 1
+        };
+
+        var dbSet = TestDbSetFactory.CreateMockDbSet(new List<ApprovalRequest> { request });
+        _context.ApprovalRequests.Returns(dbSet);
+
+        var result = await _sut.Approve(model);
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Be(Error.MakerCheckerViolation.ToString());
+    }
+
+    #endregion
+
+    #region Reject
+
+    [Fact]
+    public async Task Reject_WhenRequestNotFound_ReturnsEntityNotFoundError()
+    {
+        var model = new RejectRequestModel
+        {
+            ApprovalRequestId = Guid.NewGuid(),
+            DecidedByUserId = "checker-1",
+            DecidedByRole = "Approver",
+            Level = 1,
+            Reason = "Not authorized"
+        };
+
+        var dbSet = TestDbSetFactory.CreateMockDbSet(new List<ApprovalRequest>());
+        _context.ApprovalRequests.Returns(dbSet);
+
+        var result = await _sut.Reject(model);
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Be(Error.EntityNotFound.ToString());
+    }
+
+    #endregion
+}

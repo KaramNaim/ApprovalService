@@ -1,0 +1,115 @@
+using FluentValidation;
+using MassTransit;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.EntityFrameworkCore;
+using ApprovalService.Application.Interfaces;
+using ApprovalService.Application.Services;
+using ApprovalService.Domain.Interfaces.Common;
+using ApprovalService.Infrastructure.Context;
+using ApprovalService.Infrastructure.Messaging.Consumers;
+using ApprovalService.Infrastructure.Messaging.Publishers;
+using ApprovalService.Infrastructure.Messaging.Saga;
+using System.Reflection;
+
+namespace ApprovalService.Api.Common;
+
+public static class ServiceRegistration
+{
+    public static IServiceCollection RegisterServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Database
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseSqlServer(connectionString));
+
+        services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
+
+        // Application Services
+        services.AddScoped<IApprovalService, ApprovalService.Application.Services.ApprovalService>();
+        services.AddScoped<IApprovalPolicyService, ApprovalPolicyService>();
+
+        // Integration Event Publisher
+        services.AddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();
+
+        // MassTransit + RabbitMQ
+        var rabbitHost = configuration["RabbitMq:Host"] ?? "localhost";
+        var rabbitUser = configuration["RabbitMq:Username"] ?? "guest";
+        var rabbitPass = configuration["RabbitMq:Password"] ?? "guest";
+
+        services.AddMassTransit(x =>
+        {
+            x.AddConsumer<SubmitApprovalRequestConsumer>(typeof(SubmitApprovalRequestConsumerDefinition));
+
+            x.AddSagaStateMachine<ApprovalRequestSagaStateMachine, ApprovalRequestSagaState>()
+                .EntityFrameworkRepository(r =>
+                {
+                    r.ConcurrencyMode = ConcurrencyMode.Optimistic;
+                    r.AddDbContext<DbContext, AppDbContext>((provider, builder) =>
+                    {
+                        builder.UseSqlServer(connectionString);
+                    });
+                    r.UseSqlServer();
+                });
+
+            x.SetKebabCaseEndpointNameFormatter();
+
+            x.AddEntityFrameworkOutbox<AppDbContext>(o =>
+            {
+                o.UseSqlServer();
+                o.UseBusOutbox();
+                o.QueryDelay = TimeSpan.FromSeconds(1);
+            });
+
+            x.UsingRabbitMq((context, cfg) =>
+            {
+                cfg.Host(rabbitHost, "/", h =>
+                {
+                    h.Username(rabbitUser);
+                    h.Password(rabbitPass);
+                });
+
+                cfg.UseMessageRetry(r => r.Exponential(3,
+                    TimeSpan.FromSeconds(1),
+                    TimeSpan.FromSeconds(15),
+                    TimeSpan.FromSeconds(5)));
+
+                cfg.ConfigureEndpoints(context);
+            });
+        });
+
+        // OpenAPI
+        services.AddOpenApiDocument(document =>
+        {
+            document.Title = "Approval Service APIs";
+            document.Version = "v1";
+            document.Description = "API documentation for ApprovalService - Maker-Checker approval workflows";
+        });
+
+        // Response Compression
+        services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+        });
+
+        services.Configure<BrotliCompressionProviderOptions>(options =>
+        {
+            options.Level = System.IO.Compression.CompressionLevel.Optimal;
+        });
+
+        services.Configure<GzipCompressionProviderOptions>(options =>
+        {
+            options.Level = System.IO.Compression.CompressionLevel.Optimal;
+        });
+
+        return services;
+    }
+
+    public static IServiceCollection RegisterValidators(this IServiceCollection services)
+    {
+        services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
+        services.AddValidatorsFromAssembly(Assembly.Load("ApprovalService.Application"));
+        return services;
+    }
+}

@@ -1,0 +1,279 @@
+using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using ApprovalService.Application.DTO;
+using ApprovalService.Application.Interfaces;
+using ApprovalService.Domain.Common;
+using ApprovalService.Domain.Enums;
+using ApprovalService.Domain.Interfaces.Common;
+using ApprovalService.Domain.Models;
+using Newtonsoft.Json;
+using System.Linq.Dynamic.Core;
+
+namespace ApprovalService.Application.Services;
+
+public class ApprovalService : IApprovalService
+{
+    private readonly IAppDbContext _context;
+    private readonly IMapper _mapper;
+    private readonly ILogger<ApprovalService> _logger;
+
+    public ApprovalService(IAppDbContext context, IMapper mapper, ILogger<ApprovalService> logger)
+    {
+        _context = context;
+        _mapper = mapper;
+        _logger = logger;
+    }
+
+    public async Task<ResponseModel<Guid>> Submit(CreateApprovalRequestModel model)
+    {
+        // Idempotency: check if request already exists for this entity
+        var existing = await _context.ApprovalRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.EntityType == model.EntityType
+                                   && r.EntityId == model.EntityId
+                                   && r.Status != ApprovalStatus.Approved
+                                   && r.Status != ApprovalStatus.Rejected
+                                   && r.Status != ApprovalStatus.Expired);
+
+        if (existing != null)
+            return ResponseModel<Guid>.IsSuccess(existing.Id, "Approval request already exists.");
+
+        // Policy lookup: ApprovalService owns the approval rules
+        var policy = await _context.ApprovalPolicies
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.EntityType == model.EntityType && p.IsActive == true);
+
+        var request = new ApprovalRequest
+        {
+            Id = Guid.NewGuid(),
+            EntityType = model.EntityType,
+            EntityId = model.EntityId,
+            RequestedByUserId = model.RequestedByUserId,
+            RequestedByRole = model.RequestedByRole,
+            RequestedByIpAddress = model.IpAddress ?? string.Empty,
+            RequestedBySessionId = model.SessionId ?? string.Empty,
+            Status = ApprovalStatus.Pending,
+            Mode = policy?.Mode ?? ApprovalMode.Single,
+            RequiredApprovals = policy?.RequiredApprovals ?? 1,
+            CurrentLevel = 0,
+            Amount = model.Amount,
+            Currency = model.Currency,
+            CorrelationId = model.CorrelationId,
+            PolicyVersion = policy?.Id.ToString() ?? "default",
+            Metadata = model.Metadata != null ? JsonConvert.SerializeObject(model.Metadata) : null,
+            CreatedOn = DateTime.UtcNow,
+            IsActive = true
+        };
+
+        await _context.ApprovalRequests.AddAsync(request);
+
+        // Audit log
+        await WriteAuditLog(request.Id, "Submitted", model.RequestedByUserId,
+            null, ApprovalStatus.Pending.ToString(),
+            $"Approval request submitted for {model.EntityType}/{model.EntityId}",
+            model.IpAddress, model.CorrelationId);
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Approval request {ApprovalRequestId} submitted for {EntityType}/{EntityId} by {UserId}",
+            request.Id, model.EntityType, model.EntityId, model.RequestedByUserId);
+
+        return ResponseModel<Guid>.IsSuccess(request.Id);
+    }
+
+    public async Task<ResponseModel<bool>> Approve(ApproveRequestModel model)
+    {
+        var request = await _context.ApprovalRequests
+            .Include(r => r.Decisions)
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId);
+
+        if (request == null)
+            return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        var previousStatus = request.Status.ToString();
+        var result = request.AddDecision(
+            model.DecidedByUserId, model.DecidedByRole,
+            DecisionType.Approved, model.Level,
+            model.Reason, model.IpAddress ?? string.Empty, model.SessionId ?? string.Empty);
+
+        if (result != Error.None)
+            return ResponseModel<bool>.IsError(result);
+
+        // Audit log
+        await WriteAuditLog(request.Id, "Approved", model.DecidedByUserId,
+            previousStatus, request.Status.ToString(),
+            model.Reason, model.IpAddress, request.CorrelationId);
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Approval request {ApprovalRequestId} approved by {UserId}. Status: {Status}",
+            request.Id, model.DecidedByUserId, request.Status);
+
+        return ResponseModel<bool>.IsSuccess(true);
+    }
+
+    public async Task<ResponseModel<bool>> Reject(RejectRequestModel model)
+    {
+        var request = await _context.ApprovalRequests
+            .Include(r => r.Decisions)
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId);
+
+        if (request == null)
+            return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        var previousStatus = request.Status.ToString();
+        var result = request.AddDecision(
+            model.DecidedByUserId, model.DecidedByRole,
+            DecisionType.Rejected, model.Level,
+            model.Reason, model.IpAddress ?? string.Empty, model.SessionId ?? string.Empty);
+
+        if (result != Error.None)
+            return ResponseModel<bool>.IsError(result);
+
+        // Audit log
+        await WriteAuditLog(request.Id, "Rejected", model.DecidedByUserId,
+            previousStatus, request.Status.ToString(),
+            model.Reason, model.IpAddress, request.CorrelationId);
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Approval request {ApprovalRequestId} rejected by {UserId}. Reason: {Reason}",
+            request.Id, model.DecidedByUserId, model.Reason);
+
+        return ResponseModel<bool>.IsSuccess(true);
+    }
+
+    public async Task<ResponseModel<ApprovalRequestDetailsModel>> GetById(Guid id)
+    {
+        var request = await _context.ApprovalRequests
+            .AsNoTracking()
+            .Include(r => r.Decisions)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
+        if (request == null)
+            return ResponseModel<ApprovalRequestDetailsModel>.IsError(Error.EntityNotFound);
+
+        var dto = _mapper.Map<ApprovalRequestDetailsModel>(request);
+        return ResponseModel<ApprovalRequestDetailsModel>.IsSuccess(dto);
+    }
+
+    public async Task<ResponseModel<List<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null)
+    {
+        var query = _context.ApprovalRequests
+            .AsNoTracking()
+            .Include(r => r.Decisions)
+            .Where(r => r.Status == ApprovalStatus.Pending || r.Status == ApprovalStatus.PartiallyApproved);
+
+        if (entityType.HasValue)
+            query = query.Where(r => r.EntityType == entityType.Value);
+
+        var requests = await query.OrderByDescending(r => r.CreatedOn).ToListAsync();
+        var dtos = _mapper.Map<List<PendingApprovalModel>>(requests);
+
+        return ResponseModel<List<PendingApprovalModel>>.IsSuccess(dtos);
+    }
+
+    public async Task<ResponseModel<List<ApprovalHistoryModel>>> GetHistory(Guid approvalRequestId)
+    {
+        var logs = await _context.ApprovalAuditLogs
+            .AsNoTracking()
+            .Where(l => l.ApprovalRequestId == approvalRequestId)
+            .OrderBy(l => l.PerformedAt)
+            .ToListAsync();
+
+        var dtos = _mapper.Map<List<ApprovalHistoryModel>>(logs);
+        return ResponseModel<List<ApprovalHistoryModel>>.IsSuccess(dtos);
+    }
+
+    private static readonly HashSet<string> AllowedSortColumns = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CreatedOn", "ModifiedOn", "EntityId", "EntityType", "Status", "Mode",
+        "RequestedByUserId", "Amount", "Currency", "CorrelationId"
+    };
+
+    public async Task<ResponseModel<TableResponse<ApprovalRequestSSRModel>>> GetListSSR(string request)
+    {
+        DataTablesRequest<ApprovalRequestFilter>? tableRequest;
+        try
+        {
+            tableRequest = JsonConvert.DeserializeObject<DataTablesRequest<ApprovalRequestFilter>>(request);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Invalid JSON in GetListSSR request");
+            return ResponseModel<TableResponse<ApprovalRequestSSRModel>>.IsError(Error.InvalidInput);
+        }
+
+        if (tableRequest == null)
+            return ResponseModel<TableResponse<ApprovalRequestSSRModel>>.IsError(Error.NullOrEmptyInput);
+
+        var sortColumnName = char.ToUpper(tableRequest.SortCol[0]) + tableRequest.SortCol[1..];
+        if (!AllowedSortColumns.Contains(sortColumnName))
+        {
+            _logger.LogWarning("Invalid sort column requested: {SortColumn}", sortColumnName);
+            return ResponseModel<TableResponse<ApprovalRequestSSRModel>>.IsError(Error.InvalidInput);
+        }
+
+        var sortDirection = tableRequest.SortDirection;
+        var skip = tableRequest.PageIndex * tableRequest.PageSize;
+        var take = tableRequest.PageSize;
+
+        var query = _context.ApprovalRequests.AsNoTracking().AsQueryable();
+
+        // Apply filters
+        if (!string.IsNullOrEmpty(tableRequest.TableFilter?.QuickSearch))
+        {
+            var search = tableRequest.TableFilter.QuickSearch;
+            query = query.Where(r => r.EntityId.Contains(search)
+                                  || r.RequestedByUserId.Contains(search)
+                                  || r.CorrelationId.Contains(search));
+        }
+
+        if (tableRequest.TableFilter?.EntityType.HasValue == true)
+            query = query.Where(r => r.EntityType == tableRequest.TableFilter.EntityType.Value);
+
+        if (tableRequest.TableFilter?.Status.HasValue == true)
+            query = query.Where(r => r.Status == tableRequest.TableFilter.Status.Value);
+
+        var count = await query.CountAsync();
+        var items = await query
+            .OrderBy($"{sortColumnName} {sortDirection}")
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync();
+
+        var result = _mapper.Map<List<ApprovalRequestSSRModel>>(items);
+
+        return ResponseModel<TableResponse<ApprovalRequestSSRModel>>.IsSuccess(
+            new TableResponse<ApprovalRequestSSRModel>
+            {
+                Data = result,
+                TotalRecords = count
+            });
+    }
+
+    #region Private Helpers
+
+    private async Task WriteAuditLog(Guid approvalRequestId, string action, string performedBy,
+        string? previousStatus, string newStatus, string? details, string? ipAddress, string? correlationId)
+    {
+        var auditLog = new ApprovalAuditLog
+        {
+            Id = Guid.NewGuid(),
+            ApprovalRequestId = approvalRequestId,
+            Action = action,
+            PerformedBy = performedBy,
+            PerformedAt = DateTime.UtcNow,
+            PreviousStatus = previousStatus ?? string.Empty,
+            NewStatus = newStatus,
+            Details = details,
+            IpAddress = ipAddress ?? string.Empty,
+            CorrelationId = correlationId ?? string.Empty
+        };
+
+        await _context.ApprovalAuditLogs.AddAsync(auditLog);
+    }
+
+    #endregion
+}
