@@ -1,5 +1,6 @@
 using FluentValidation;
 using MassTransit;
+using SharpGrip.FluentValidation.AutoValidation.Mvc.Extensions;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using ApprovalService.Application.Common;
@@ -119,6 +120,7 @@ public static class ServiceRegistration
     {
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
         services.AddValidatorsFromAssembly(Assembly.Load("ApprovalService.Application"));
+        services.AddFluentValidationAutoValidation();
         return services;
     }
 }
