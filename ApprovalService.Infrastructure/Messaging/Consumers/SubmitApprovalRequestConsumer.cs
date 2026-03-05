@@ -28,8 +28,8 @@ public class SubmitApprovalRequestConsumer : IConsumer<SubmitApprovalRequest>
 
         if (!Enum.TryParse<ApprovalEntityType>(message.EntityType, out var entityType))
         {
-            _logger.LogWarning("Unknown EntityType: {EntityType}", message.EntityType);
-            return;
+            _logger.LogError("Unknown EntityType: {EntityType}. Message will be moved to error queue.", message.EntityType);
+            throw new ArgumentException($"Unknown EntityType: '{message.EntityType}'.");
         }
 
         var model = new CreateApprovalRequestModel
