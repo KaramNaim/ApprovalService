@@ -1,4 +1,4 @@
-namespace ApprovalService.Infrastructure.BackgroundJobs;
+namespace ApprovalService.Application.Services;
 
 public class ApprovalExpiryOptions
 {

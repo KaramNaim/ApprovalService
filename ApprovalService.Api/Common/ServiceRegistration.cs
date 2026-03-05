@@ -2,6 +2,7 @@ using FluentValidation;
 using MassTransit;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Application.Services;
 using ApprovalService.Domain.Interfaces.Common;
@@ -27,8 +28,10 @@ public static class ServiceRegistration
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
 
         // Application Services
+        services.AddScoped<IAuditLogWriter, AuditLogWriter>();
         services.AddScoped<IApprovalService, ApprovalService.Application.Services.ApprovalService>();
         services.AddScoped<IApprovalPolicyService, ApprovalPolicyService>();
+        services.AddScoped<IApprovalExpiryService, ApprovalExpiryService>();
 
         // Integration Event Publisher
         services.AddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();

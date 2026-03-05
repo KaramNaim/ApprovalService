@@ -2,6 +2,7 @@ using FluentAssertions;
 using Mapster;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Application.Mapper;
@@ -32,7 +33,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
 
         var logger = Substitute.For<ILogger<ApprovalServiceImpl>>();
         _eventPublisher = Substitute.For<IIntegrationEventPublisher>();
-        _sut = new ApprovalServiceImpl(_context, mapper, logger, _eventPublisher);
+        var auditLogWriter = new AuditLogWriter(_context);
+        _sut = new ApprovalServiceImpl(_context, mapper, logger, _eventPublisher, auditLogWriter);
     }
 
     public void Dispose()

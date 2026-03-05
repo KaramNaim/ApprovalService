@@ -1,6 +1,7 @@
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Contracts.Events;
@@ -19,14 +20,16 @@ public class ApprovalService : IApprovalService
     private readonly IMapper _mapper;
     private readonly ILogger<ApprovalService> _logger;
     private readonly IIntegrationEventPublisher _eventPublisher;
+    private readonly IAuditLogWriter _auditLogWriter;
 
     public ApprovalService(IAppDbContext context, IMapper mapper, ILogger<ApprovalService> logger,
-        IIntegrationEventPublisher eventPublisher)
+        IIntegrationEventPublisher eventPublisher, IAuditLogWriter auditLogWriter)
     {
         _context = context;
         _mapper = mapper;
         _logger = logger;
         _eventPublisher = eventPublisher;
+        _auditLogWriter = auditLogWriter;
     }
 
     public async Task<ResponseModel<Guid>> Submit(CreateApprovalRequestModel model)
@@ -73,7 +76,7 @@ public class ApprovalService : IApprovalService
         await _context.ApprovalRequests.AddAsync(request);
 
         // Audit log
-        await WriteAuditLog(request.Id, "Submitted", model.RequestedByUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Submitted", model.RequestedByUserId,
             null, ApprovalStatus.Pending.ToString(),
             $"Approval request submitted for {model.EntityType}/{model.EntityId}",
             model.IpAddress, model.CorrelationId);
@@ -105,7 +108,7 @@ public class ApprovalService : IApprovalService
             return ResponseModel<bool>.IsError(result);
 
         // Audit log
-        await WriteAuditLog(request.Id, "Approved", model.DecidedByUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Approved", model.DecidedByUserId,
             previousStatus, request.Status.ToString(),
             model.Reason, model.IpAddress, request.CorrelationId);
 
@@ -161,7 +164,7 @@ public class ApprovalService : IApprovalService
             return ResponseModel<bool>.IsError(result);
 
         // Audit log
-        await WriteAuditLog(request.Id, "Rejected", model.DecidedByUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Rejected", model.DecidedByUserId,
             previousStatus, request.Status.ToString(),
             model.Reason, model.IpAddress, request.CorrelationId);
 
@@ -305,27 +308,4 @@ public class ApprovalService : IApprovalService
             });
     }
 
-    #region Private Helpers
-
-    private async Task WriteAuditLog(Guid approvalRequestId, string action, string performedBy,
-        string? previousStatus, string newStatus, string? details, string? ipAddress, string? correlationId)
-    {
-        var auditLog = new ApprovalAuditLog
-        {
-            Id = Guid.NewGuid(),
-            ApprovalRequestId = approvalRequestId,
-            Action = action,
-            PerformedBy = performedBy,
-            PerformedAt = DateTime.UtcNow,
-            PreviousStatus = previousStatus ?? string.Empty,
-            NewStatus = newStatus,
-            Details = details,
-            IpAddress = ipAddress ?? string.Empty,
-            CorrelationId = correlationId ?? string.Empty
-        };
-
-        await _context.ApprovalAuditLogs.AddAsync(auditLog);
-    }
-
-    #endregion
 }

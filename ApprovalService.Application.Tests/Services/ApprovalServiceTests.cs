@@ -4,6 +4,7 @@ using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Logging;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Enums;
@@ -20,6 +21,7 @@ public class ApprovalServiceTests
     private readonly IMapper _mapper;
     private readonly ILogger<ApprovalServiceImpl> _logger;
     private readonly IIntegrationEventPublisher _eventPublisher;
+    private readonly IAuditLogWriter _auditLogWriter;
     private readonly ApprovalServiceImpl _sut;
 
     public ApprovalServiceTests()
@@ -28,7 +30,8 @@ public class ApprovalServiceTests
         _mapper = Substitute.For<IMapper>();
         _logger = Substitute.For<ILogger<ApprovalServiceImpl>>();
         _eventPublisher = Substitute.For<IIntegrationEventPublisher>();
-        _sut = new ApprovalServiceImpl(_context, _mapper, _logger, _eventPublisher);
+        _auditLogWriter = Substitute.For<IAuditLogWriter>();
+        _sut = new ApprovalServiceImpl(_context, _mapper, _logger, _eventPublisher, _auditLogWriter);
     }
 
     #region Approve
