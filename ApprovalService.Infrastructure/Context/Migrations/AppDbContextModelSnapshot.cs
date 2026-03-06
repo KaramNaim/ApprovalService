@@ -64,8 +64,8 @@ namespace ApprovalService.Infrastructure.Context.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApprovalRequestId")
-                        .HasDatabaseName("IX_ApprovalAuditLog_RequestId");
+                    b.HasIndex("ApprovalRequestId", "PerformedAt")
+                        .HasDatabaseName("IX_ApprovalAuditLog_RequestId_PerformedAt");
 
                     b.ToTable("ApprovalAuditLog", (string)null);
                 });
@@ -247,11 +247,11 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.HasIndex("CorrelationId")
                         .HasDatabaseName("IX_ApprovalRequest_CorrelationId");
 
-                    b.HasIndex("Status")
-                        .HasDatabaseName("IX_ApprovalRequest_Status");
-
                     b.HasIndex("EntityType", "EntityId")
                         .HasDatabaseName("IX_ApprovalRequest_EntityType_EntityId");
+
+                    b.HasIndex("Status", "CreatedOn")
+                        .HasDatabaseName("IX_ApprovalRequest_Status_CreatedOn");
 
                     b.ToTable("ApprovalRequest", (string)null);
                 });

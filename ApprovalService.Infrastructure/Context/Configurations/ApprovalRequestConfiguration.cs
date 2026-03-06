@@ -33,9 +33,9 @@ public class ApprovalRequestConfiguration : IEntityTypeConfiguration<ApprovalReq
         builder.HasIndex(e => new { e.EntityType, e.EntityId })
             .HasDatabaseName("IX_ApprovalRequest_EntityType_EntityId");
 
-        // Performance: index on Status for pending queries
-        builder.HasIndex(e => e.Status)
-            .HasDatabaseName("IX_ApprovalRequest_Status");
+        // Performance: composite index for GetPending and expiry queries (Status filter + CreatedOn ordering)
+        builder.HasIndex(e => new { e.Status, e.CreatedOn })
+            .HasDatabaseName("IX_ApprovalRequest_Status_CreatedOn");
 
         // Tracing: index on CorrelationId
         builder.HasIndex(e => e.CorrelationId)
