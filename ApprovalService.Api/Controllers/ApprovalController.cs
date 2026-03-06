@@ -29,8 +29,8 @@ public class ApprovalController(IApprovalService service) : ControllerBase
 
     [HttpGet]
     [Route("[action]")]
-    public async Task<ResponseModel<List<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null)
-        => await _service.GetPending(entityType);
+    public async Task<ResponseModel<TableResponse<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null, int pageIndex = 0, int pageSize = 20)
+        => await _service.GetPending(entityType, pageIndex, pageSize);
 
     [HttpGet]
     [Route("[action]")]

@@ -229,7 +229,7 @@ public class ApprovalService : IApprovalService
         return ResponseModel<ApprovalRequestDetailsModel>.IsSuccess(dto);
     }
 
-    public async Task<ResponseModel<List<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null)
+    public async Task<ResponseModel<TableResponse<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null, int pageIndex = 0, int pageSize = 20)
     {
         var query = _context.ApprovalRequests
             .AsNoTracking()
@@ -239,10 +239,21 @@ public class ApprovalService : IApprovalService
         if (entityType.HasValue)
             query = query.Where(r => r.EntityType == entityType.Value);
 
-        var requests = await query.OrderByDescending(r => r.CreatedOn).ToListAsync();
+        var totalRecords = await query.CountAsync();
+        var requests = await query
+            .OrderByDescending(r => r.CreatedOn)
+            .Skip(pageIndex * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
         var dtos = _mapper.Map<List<PendingApprovalModel>>(requests);
 
-        return ResponseModel<List<PendingApprovalModel>>.IsSuccess(dtos);
+        return ResponseModel<TableResponse<PendingApprovalModel>>.IsSuccess(
+            new TableResponse<PendingApprovalModel>
+            {
+                Data = dtos,
+                TotalRecords = totalRecords
+            });
     }
 
     public async Task<ResponseModel<List<ApprovalHistoryModel>>> GetHistory(Guid approvalRequestId)

@@ -293,8 +293,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var result = await _sut.GetPending();
 
         result.Success.Should().BeTrue();
-        result.Result.Should().HaveCount(1);
-        result.Result[0].Id.Should().Be(submit2.Result);
+        result.Result.Data.Should().HaveCount(1);
+        result.Result.Data[0].Id.Should().Be(submit2.Result);
     }
 
     [Fact]
@@ -306,8 +306,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var result = await _sut.GetPending(ApprovalEntityType.WalletAdjustment);
 
         result.Success.Should().BeTrue();
-        result.Result.Should().HaveCount(1);
-        result.Result[0].EntityType.Should().Be(ApprovalEntityType.WalletAdjustment);
+        result.Result.Data.Should().HaveCount(1);
+        result.Result.Data[0].EntityType.Should().Be(ApprovalEntityType.WalletAdjustment);
     }
 
     #endregion
