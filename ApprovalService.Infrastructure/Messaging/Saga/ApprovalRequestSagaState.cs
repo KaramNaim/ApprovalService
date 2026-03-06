@@ -11,6 +11,8 @@ public class ApprovalRequestSagaState : SagaStateMachineInstance
     public string RequestedBy { get; set; } = string.Empty;
     public string CorrelationIdValue { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+    public int CurrentApprovals { get; set; }
+    public int RequiredApprovals { get; set; }
     public DateTime? CompletedAt { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
