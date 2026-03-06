@@ -47,38 +47,47 @@ public class ApprovalExpiryService : IApprovalExpiryService
 
         _logger.LogInformation("Found {Count} stale approval requests to expire", staleRequests.Count);
 
+        var expiredCount = 0;
+
         foreach (var request in staleRequests)
         {
-            var result = request.Expire();
-            if (result != Error.None)
+            try
             {
-                _logger.LogWarning("Failed to expire request {ApprovalRequestId}: {Error}", request.Id, result);
-                continue;
+                var result = request.Expire();
+                if (result != Error.None)
+                {
+                    _logger.LogWarning("Failed to expire request {ApprovalRequestId}: {Error}", request.Id, result);
+                    continue;
+                }
+
+                await _auditLogWriter.WriteAsync(
+                    request.Id, "Expired", "System",
+                    ApprovalStatus.Pending.ToString(), ApprovalStatus.Expired.ToString(),
+                    $"Auto-expired after {_options.TimeoutHours} hours timeout",
+                    correlationId: request.CorrelationId);
+
+                await _eventPublisher.PublishAsync(new ApprovalExpired
+                {
+                    ApprovalRequestId = request.Id,
+                    EntityType = request.EntityType.ToString(),
+                    EntityId = request.EntityId,
+                    Reason = $"Auto-expired after {_options.TimeoutHours} hours timeout",
+                    CorrelationId = request.CorrelationId,
+                    Timestamp = DateTime.UtcNow
+                }, cancellationToken);
+
+                await _context.SaveChangesAsync(cancellationToken);
+                expiredCount++;
+
+                _logger.LogInformation("Expired approval request {ApprovalRequestId} for {EntityType}/{EntityId}",
+                    request.Id, request.EntityType, request.EntityId);
             }
-
-            await _auditLogWriter.WriteAsync(
-                request.Id, "Expired", "System",
-                ApprovalStatus.Pending.ToString(), ApprovalStatus.Expired.ToString(),
-                $"Auto-expired after {_options.TimeoutHours} hours timeout",
-                correlationId: request.CorrelationId);
-
-            await _eventPublisher.PublishAsync(new ApprovalRejected
+            catch (Exception ex)
             {
-                ApprovalRequestId = request.Id,
-                EntityType = request.EntityType.ToString(),
-                EntityId = request.EntityId,
-                RejectedBy = "System",
-                Reason = $"Auto-expired after {_options.TimeoutHours} hours timeout",
-                CorrelationId = request.CorrelationId,
-                Timestamp = DateTime.UtcNow
-            }, cancellationToken);
-
-            _logger.LogInformation("Expired approval request {ApprovalRequestId} for {EntityType}/{EntityId}",
-                request.Id, request.EntityType, request.EntityId);
+                _logger.LogError(ex, "Error expiring request {ApprovalRequestId}", request.Id);
+            }
         }
 
-        await _context.SaveChangesAsync(cancellationToken);
-
-        _logger.LogInformation("Successfully expired {Count} approval requests", staleRequests.Count);
+        _logger.LogInformation("Successfully expired {Count}/{Total} approval requests", expiredCount, staleRequests.Count);
     }
 }

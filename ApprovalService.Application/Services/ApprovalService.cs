@@ -128,6 +128,22 @@ public class ApprovalService : IApprovalService
 
             _logger.LogInformation("Published ApprovalApproved event for {ApprovalRequestId}", request.Id);
         }
+        else if (request.Status == ApprovalStatus.PartiallyApproved)
+        {
+            await _eventPublisher.PublishAsync(new ApprovalPartiallyApproved
+            {
+                ApprovalRequestId = request.Id,
+                EntityType = request.EntityType.ToString(),
+                EntityId = request.EntityId,
+                ApprovedBy = model.DecidedByUserId,
+                CurrentApprovals = request.Decisions.Count(d => d.Decision == DecisionType.Approved),
+                RequiredApprovals = request.RequiredApprovals,
+                CorrelationId = request.CorrelationId,
+                Timestamp = DateTime.UtcNow
+            });
+
+            _logger.LogInformation("Published ApprovalPartiallyApproved event for {ApprovalRequestId}", request.Id);
+        }
 
         try
         {
