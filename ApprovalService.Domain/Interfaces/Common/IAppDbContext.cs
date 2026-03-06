@@ -11,6 +11,7 @@ public interface IAppDbContext
     DbSet<ApprovalDecision> ApprovalDecisions { get; }
     DbSet<ApprovalPolicy> ApprovalPolicies { get; }
     DbSet<ApprovalAuditLog> ApprovalAuditLogs { get; }
+    DbSet<PolicyAuditLog> PolicyAuditLogs { get; }
     #endregion
 
     #region EF Core

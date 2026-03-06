@@ -1,6 +1,7 @@
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Common;
@@ -15,12 +16,15 @@ public class ApprovalPolicyService : IApprovalPolicyService
     private readonly IAppDbContext _context;
     private readonly IMapper _mapper;
     private readonly ILogger<ApprovalPolicyService> _logger;
+    private readonly IPolicyAuditLogWriter _auditLogWriter;
 
-    public ApprovalPolicyService(IAppDbContext context, IMapper mapper, ILogger<ApprovalPolicyService> logger)
+    public ApprovalPolicyService(IAppDbContext context, IMapper mapper, ILogger<ApprovalPolicyService> logger,
+        IPolicyAuditLogWriter auditLogWriter)
     {
         _context = context;
         _mapper = mapper;
         _logger = logger;
+        _auditLogWriter = auditLogWriter;
     }
 
     public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model)
@@ -39,6 +43,9 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.CreatedOn = DateTime.UtcNow;
 
         await _context.ApprovalPolicies.AddAsync(policy);
+
+        await _auditLogWriter.WriteAsync(policy.Id, "Created", "System", null, policy);
+
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("Approval policy {PolicyId} created for {EntityType}", policy.Id, model.EntityType);
@@ -53,10 +60,14 @@ public class ApprovalPolicyService : IApprovalPolicyService
         if (policy == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
 
+        var previousState = SnapshotPolicy(policy);
+
         policy.Mode = model.Mode;
         policy.RequiredApprovals = model.RequiredApprovals;
         policy.MaxLevel = model.MaxLevel;
         policy.ModifiedOn = DateTime.UtcNow;
+
+        await _auditLogWriter.WriteAsync(policy.Id, "Updated", "System", previousState, policy);
 
         await _context.SaveChangesAsync();
 
@@ -94,11 +105,25 @@ public class ApprovalPolicyService : IApprovalPolicyService
         if (policy == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
 
+        var previousState = SnapshotPolicy(policy);
+
         policy.IsActive = isActive;
         policy.ModifiedOn = DateTime.UtcNow;
+
+        var action = isActive ? "Activated" : "Deactivated";
+        await _auditLogWriter.WriteAsync(policy.Id, action, "System", previousState, policy);
 
         await _context.SaveChangesAsync();
 
         return ResponseModel<bool>.IsSuccess(true);
     }
+
+    private static ApprovalPolicy SnapshotPolicy(ApprovalPolicy policy) => new()
+    {
+        EntityType = policy.EntityType,
+        Mode = policy.Mode,
+        RequiredApprovals = policy.RequiredApprovals,
+        MaxLevel = policy.MaxLevel,
+        IsActive = policy.IsActive
+    };
 }

@@ -30,6 +30,7 @@ public static class ServiceRegistration
 
         // Application Services
         services.AddScoped<IAuditLogWriter, AuditLogWriter>();
+        services.AddScoped<IPolicyAuditLogWriter, PolicyAuditLogWriter>();
         services.AddScoped<IApprovalService, ApprovalService.Application.Services.ApprovalService>();
         services.AddScoped<IApprovalPolicyService, ApprovalPolicyService>();
         services.AddScoped<IApprovalExpiryService, ApprovalExpiryService>();

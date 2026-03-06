@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Services;
 using ApprovalService.Domain.Enums;
@@ -14,6 +15,7 @@ public class ApprovalPolicyServiceTests
     private readonly IAppDbContext _context;
     private readonly IMapper _mapper;
     private readonly ILogger<ApprovalPolicyService> _logger;
+    private readonly IPolicyAuditLogWriter _auditLogWriter;
     private readonly ApprovalPolicyService _sut;
 
     public ApprovalPolicyServiceTests()
@@ -21,7 +23,8 @@ public class ApprovalPolicyServiceTests
         _context = Substitute.For<IAppDbContext>();
         _mapper = Substitute.For<IMapper>();
         _logger = Substitute.For<ILogger<ApprovalPolicyService>>();
-        _sut = new ApprovalPolicyService(_context, _mapper, _logger);
+        _auditLogWriter = Substitute.For<IPolicyAuditLogWriter>();
+        _sut = new ApprovalPolicyService(_context, _mapper, _logger, _auditLogWriter);
     }
 
     [Fact]
