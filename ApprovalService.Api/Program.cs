@@ -27,7 +27,10 @@ builder.Services.AddEndpointsApiExplorer();
 // 7. Health Checks
 builder.Services.RegisterHealthChecks(builder.Configuration);
 
-// 8. CORS - whitlisting origins from configuration
+// 8. OpenTelemetry (distributed tracing → ADOT Collector → AWS X-Ray)
+builder.Services.RegisterOpenTelemetry(builder.Configuration);
+
+// 9. CORS - whitelisting origins from configuration
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
