@@ -68,6 +68,7 @@ app.UseHttpsRedirection();
 app.UsePGAuth();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseResponseCompression();
 app.MapControllers();
 app.MapHealthChecks("/health");

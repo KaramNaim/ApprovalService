@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Common;
@@ -18,6 +19,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
 
     [HttpPost]
     [Route("[action]")]
+    [EnableRateLimiting("write")]
     public async Task<ResponseModel<bool>> Approve(ApproveRequestModel model)
     {
         model.DecidedByUserId = _currentUser.UserId!;
@@ -29,6 +31,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
 
     [HttpPost]
     [Route("[action]")]
+    [EnableRateLimiting("write")]
     public async Task<ResponseModel<bool>> Reject(RejectRequestModel model)
     {
         model.DecidedByUserId = _currentUser.UserId!;
@@ -40,21 +43,25 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
 
     [HttpGet]
     [Route("[action]")]
+    [EnableRateLimiting("read")]
     public async Task<ResponseModel<ApprovalRequestDetailsModel>> GetById(Guid id)
         => await _service.GetById(id);
 
     [HttpGet]
     [Route("[action]")]
+    [EnableRateLimiting("read")]
     public async Task<ResponseModel<TableResponse<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null, int pageIndex = 0, int pageSize = 20)
         => await _service.GetPending(entityType, pageIndex, pageSize);
 
     [HttpGet]
     [Route("[action]")]
+    [EnableRateLimiting("read")]
     public async Task<ResponseModel<List<ApprovalHistoryModel>>> GetHistory(Guid approvalRequestId)
         => await _service.GetHistory(approvalRequestId);
 
     [HttpGet]
     [Route("[action]")]
+    [EnableRateLimiting("read")]
     public async Task<ResponseModel<TableResponse<ApprovalRequestSSRModel>>> GetListSSR(string request)
         => await _service.GetListSSR(request);
 }

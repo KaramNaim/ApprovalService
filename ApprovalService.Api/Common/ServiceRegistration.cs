@@ -1,6 +1,8 @@
+using System.Threading.RateLimiting;
 using FluentValidation;
 using MassTransit;
 using SharpGrip.FluentValidation.AutoValidation.Mvc.Extensions;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using ApprovalService.Application.Common;
@@ -104,6 +106,28 @@ public static class ServiceRegistration
         // Approval Expiry Background Service
         services.Configure<ApprovalExpiryOptions>(configuration.GetSection(ApprovalExpiryOptions.SectionName));
         services.AddHostedService<ApprovalExpiryBackgroundService>();
+
+        // Rate Limiting
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            options.AddFixedWindowLimiter("write", limiter =>
+            {
+                limiter.PermitLimit = 10;
+                limiter.Window = TimeSpan.FromSeconds(30);
+                limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+                limiter.QueueLimit = 0;
+            });
+
+            options.AddFixedWindowLimiter("read", limiter =>
+            {
+                limiter.PermitLimit = 60;
+                limiter.Window = TimeSpan.FromSeconds(30);
+                limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+                limiter.QueueLimit = 0;
+            });
+        });
 
         // Response Compression
         services.AddResponseCompression(options =>
