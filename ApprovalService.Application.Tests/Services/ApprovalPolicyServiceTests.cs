@@ -41,7 +41,7 @@ public class ApprovalPolicyServiceTests
         var dbSet = TestDbSetFactory.CreateMockDbSet(new List<Domain.Models.ApprovalPolicy>());
         _context.ApprovalPolicies.Returns(dbSet);
 
-        var result = await _sut.Update(model);
+        var result = await _sut.Update(model, "test-user");
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.EntityNotFound.ToString());
@@ -53,7 +53,7 @@ public class ApprovalPolicyServiceTests
         var dbSet = TestDbSetFactory.CreateMockDbSet(new List<Domain.Models.ApprovalPolicy>());
         _context.ApprovalPolicies.Returns(dbSet);
 
-        var result = await _sut.SetActive(Guid.NewGuid(), true);
+        var result = await _sut.SetActive(Guid.NewGuid(), true, "test-user");
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.EntityNotFound.ToString());

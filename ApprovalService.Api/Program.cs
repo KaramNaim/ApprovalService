@@ -1,4 +1,5 @@
 using ApprovalService.Api.Common;
+using PG.Auth.Client.Extensions;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -12,10 +13,7 @@ builder.Services.RegisterServices(builder.Configuration);
 builder.Services.RegisterMapper();
 builder.Services.RegisterValidators();
 
-// 3. HttpContextAccessor
-builder.Services.AddHttpContextAccessor();
-
-// 4. Exception handling
+// 3. Exception handling
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // 5. Logging
@@ -64,6 +62,9 @@ if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 
 app.UseCors("CorsPolicy");
 app.UseHttpsRedirection();
+app.UsePGAuth();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseResponseCompression();
 app.MapControllers();
 app.MapHealthChecks("/health");

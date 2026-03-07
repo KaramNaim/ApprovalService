@@ -6,9 +6,9 @@ namespace ApprovalService.Application.Interfaces;
 
 public interface IApprovalPolicyService
 {
-    Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model);
-    Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model);
+    Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model, string performedBy, string? ipAddress = null);
+    Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model, string performedBy, string? ipAddress = null);
     Task<ResponseModel<ApprovalPolicyDetailsModel>> GetByEntityType(ApprovalEntityType entityType);
     Task<ResponseModel<List<ApprovalPolicyDetailsModel>>> GetAll();
-    Task<ResponseModel<bool>> SetActive(Guid id, bool isActive);
+    Task<ResponseModel<bool>> SetActive(Guid id, bool isActive, string performedBy, string? ipAddress = null);
 }

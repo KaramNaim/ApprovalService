@@ -12,6 +12,7 @@ using ApprovalService.Infrastructure.Context;
 using ApprovalService.Infrastructure.Messaging.Consumers;
 using ApprovalService.Infrastructure.Messaging.Publishers;
 using ApprovalService.Infrastructure.Messaging.Saga;
+using PG.Auth.Client.Extensions;
 using IIntegrationEventPublisher = ApprovalService.Application.Interfaces.IIntegrationEventPublisher;
 using System.Reflection;
 
@@ -82,6 +83,14 @@ public static class ServiceRegistration
 
                 cfg.ConfigureEndpoints(context);
             });
+        });
+
+        // Authentication (PG.Auth.Client - opaque token via gRPC + Redis cache)
+        services.AddPGAuth(configuration);
+        services.AddStackExchangeRedisCache(options =>
+        {
+            options.Configuration = configuration.GetConnectionString("Redis");
+            options.InstanceName = "approval-service:";
         });
 
         // OpenAPI

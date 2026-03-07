@@ -27,7 +27,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         _auditLogWriter = auditLogWriter;
     }
 
-    public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model)
+    public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model, string performedBy, string? ipAddress = null)
     {
         // Check if active policy already exists for this entity type
         var existing = await _context.ApprovalPolicies
@@ -41,19 +41,20 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.Id = Guid.NewGuid();
         policy.IsActive = true;
         policy.CreatedOn = DateTime.UtcNow;
+        policy.CreatedBy = Guid.TryParse(performedBy, out var createdByGuid) ? createdByGuid : null;
 
         await _context.ApprovalPolicies.AddAsync(policy);
 
-        await _auditLogWriter.WriteAsync(policy.Id, "Created", "System", null, policy);
+        await _auditLogWriter.WriteAsync(policy.Id, "Created", performedBy, null, policy, ipAddress);
 
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation("Approval policy {PolicyId} created for {EntityType}", policy.Id, model.EntityType);
+        _logger.LogInformation("Approval policy {PolicyId} created for {EntityType} by {PerformedBy}", policy.Id, model.EntityType, performedBy);
 
         return ResponseModel<Guid>.IsSuccess(policy.Id);
     }
 
-    public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model)
+    public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model, string performedBy, string? ipAddress = null)
     {
         var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == model.Id);
 
@@ -66,8 +67,9 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.RequiredApprovals = model.RequiredApprovals;
         policy.MaxLevel = model.MaxLevel;
         policy.ModifiedOn = DateTime.UtcNow;
+        policy.ModifiedBy = Guid.TryParse(performedBy, out var modifiedByGuid) ? modifiedByGuid : null;
 
-        await _auditLogWriter.WriteAsync(policy.Id, "Updated", "System", previousState, policy);
+        await _auditLogWriter.WriteAsync(policy.Id, "Updated", performedBy, previousState, policy, ipAddress);
 
         await _context.SaveChangesAsync();
 
@@ -98,7 +100,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         return ResponseModel<List<ApprovalPolicyDetailsModel>>.IsSuccess(dtos);
     }
 
-    public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive)
+    public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive, string performedBy, string? ipAddress = null)
     {
         var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == id);
 
@@ -109,9 +111,10 @@ public class ApprovalPolicyService : IApprovalPolicyService
 
         policy.IsActive = isActive;
         policy.ModifiedOn = DateTime.UtcNow;
+        policy.ModifiedBy = Guid.TryParse(performedBy, out var modifiedByGuid) ? modifiedByGuid : null;
 
         var action = isActive ? "Activated" : "Deactivated";
-        await _auditLogWriter.WriteAsync(policy.Id, action, "System", previousState, policy);
+        await _auditLogWriter.WriteAsync(policy.Id, action, performedBy, previousState, policy, ipAddress);
 
         await _context.SaveChangesAsync();
 

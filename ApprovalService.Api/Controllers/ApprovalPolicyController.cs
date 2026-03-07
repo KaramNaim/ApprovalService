@@ -1,26 +1,30 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Common;
 using ApprovalService.Domain.Enums;
+using PG.Auth.Client.CurrentUser;
 
 namespace ApprovalService.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class ApprovalPolicyController(IApprovalPolicyService service) : ControllerBase
+[Authorize]
+public class ApprovalPolicyController(IApprovalPolicyService service, ICurrentUser currentUser) : ControllerBase
 {
     private readonly IApprovalPolicyService _service = service;
+    private readonly ICurrentUser _currentUser = currentUser;
 
     [HttpPost]
     [Route("[action]")]
     public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model)
-        => await _service.Create(model);
+        => await _service.Create(model, _currentUser.UserId!, HttpContext.Connection.RemoteIpAddress?.ToString());
 
     [HttpPost]
     [Route("[action]")]
     public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model)
-        => await _service.Update(model);
+        => await _service.Update(model, _currentUser.UserId!, HttpContext.Connection.RemoteIpAddress?.ToString());
 
     [HttpGet]
     [Route("[action]")]
@@ -35,5 +39,5 @@ public class ApprovalPolicyController(IApprovalPolicyService service) : Controll
     [HttpPost]
     [Route("[action]")]
     public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive)
-        => await _service.SetActive(id, isActive);
+        => await _service.SetActive(id, isActive, _currentUser.UserId!, HttpContext.Connection.RemoteIpAddress?.ToString());
 }

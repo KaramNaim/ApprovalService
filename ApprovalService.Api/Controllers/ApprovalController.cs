@@ -1,26 +1,42 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Common;
 using ApprovalService.Domain.Enums;
+using PG.Auth.Client.CurrentUser;
 
 namespace ApprovalService.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class ApprovalController(IApprovalService service) : ControllerBase
+[Authorize]
+public class ApprovalController(IApprovalService service, ICurrentUser currentUser) : ControllerBase
 {
     private readonly IApprovalService _service = service;
+    private readonly ICurrentUser _currentUser = currentUser;
 
     [HttpPost]
     [Route("[action]")]
     public async Task<ResponseModel<bool>> Approve(ApproveRequestModel model)
-        => await _service.Approve(model);
+    {
+        model.DecidedByUserId = _currentUser.UserId!;
+        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
+        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        model.SessionId = _currentUser.SessionId;
+        return await _service.Approve(model);
+    }
 
     [HttpPost]
     [Route("[action]")]
     public async Task<ResponseModel<bool>> Reject(RejectRequestModel model)
-        => await _service.Reject(model);
+    {
+        model.DecidedByUserId = _currentUser.UserId!;
+        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
+        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        model.SessionId = _currentUser.SessionId;
+        return await _service.Reject(model);
+    }
 
     [HttpGet]
     [Route("[action]")]
