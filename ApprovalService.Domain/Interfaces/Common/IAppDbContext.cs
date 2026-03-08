@@ -15,6 +15,7 @@ public interface IAppDbContext
     DbSet<ApprovalRoutingRule> ApprovalRoutingRules { get; }
     DbSet<IdempotencyRecord> IdempotencyRecords { get; }
     DbSet<ApprovalComment> ApprovalComments { get; }
+    DbSet<ApprovalDelegation> ApprovalDelegations { get; }
     #endregion
 
     #region EF Core

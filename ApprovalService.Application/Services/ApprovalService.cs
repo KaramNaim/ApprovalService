@@ -494,6 +494,89 @@ public class ApprovalService : IApprovalService
         return ResponseModel<List<CommentDetailsModel>>.IsSuccess(comments);
     }
 
+    public async Task<ResponseModel<bool>> Delegate(DelegateRequestModel model, CancellationToken cancellationToken = default)
+    {
+        var request = await _context.ApprovalRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId, cancellationToken);
+
+        if (request == null)
+            return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        if (request.IsTerminal)
+            return ResponseModel<bool>.IsError(Error.TerminalState);
+
+        if (string.Equals(model.FromUserId, model.ToUserId, StringComparison.OrdinalIgnoreCase))
+            return ResponseModel<bool>.IsError(Error.CannotDelegateToSelf);
+
+        if (string.Equals(request.RequestedByUserId, model.ToUserId, StringComparison.OrdinalIgnoreCase))
+            return ResponseModel<bool>.IsError(Error.CannotDelegateToMaker);
+
+        var delegation = new ApprovalDelegation
+        {
+            Id = Guid.NewGuid(),
+            ApprovalRequestId = model.ApprovalRequestId,
+            FromUserId = model.FromUserId,
+            ToUserId = model.ToUserId,
+            Reason = model.Reason,
+            DelegatedAt = DateTime.UtcNow
+        };
+
+        await _context.ApprovalDelegations.AddAsync(delegation, cancellationToken);
+
+        await _auditLogWriter.WriteAsync(request.Id, "Delegated", model.FromUserId,
+            request.Status.ToString(), request.Status.ToString(),
+            $"Delegated from {model.FromUserId} to {model.ToUserId}. Reason: {model.Reason}",
+            null, request.CorrelationId);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Approval request {ApprovalRequestId} delegated from {FromUserId} to {ToUserId}",
+            model.ApprovalRequestId, model.FromUserId, model.ToUserId);
+
+        return ResponseModel<bool>.IsSuccess(true);
+    }
+
+    public async Task<ResponseModel<bool>> Reassign(ReassignRequestModel model, CancellationToken cancellationToken = default)
+    {
+        var request = await _context.ApprovalRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId, cancellationToken);
+
+        if (request == null)
+            return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        if (request.IsTerminal)
+            return ResponseModel<bool>.IsError(Error.TerminalState);
+
+        if (string.Equals(request.RequestedByUserId, model.NewApproverUserId, StringComparison.OrdinalIgnoreCase))
+            return ResponseModel<bool>.IsError(Error.CannotDelegateToMaker);
+
+        var delegation = new ApprovalDelegation
+        {
+            Id = Guid.NewGuid(),
+            ApprovalRequestId = model.ApprovalRequestId,
+            FromUserId = model.ReassignedByUserId,
+            ToUserId = model.NewApproverUserId,
+            Reason = model.Reason,
+            DelegatedAt = DateTime.UtcNow
+        };
+
+        await _context.ApprovalDelegations.AddAsync(delegation, cancellationToken);
+
+        await _auditLogWriter.WriteAsync(request.Id, "Reassigned", model.ReassignedByUserId,
+            request.Status.ToString(), request.Status.ToString(),
+            $"Reassigned to {model.NewApproverUserId}. Reason: {model.Reason}",
+            null, request.CorrelationId);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Approval request {ApprovalRequestId} reassigned to {NewApproverUserId} by {ReassignedBy}",
+            model.ApprovalRequestId, model.NewApproverUserId, model.ReassignedByUserId);
+
+        return ResponseModel<bool>.IsSuccess(true);
+    }
+
     private static Dictionary<string, string>? DeserializeMetadata(string? metadata)
     {
         if (string.IsNullOrEmpty(metadata))

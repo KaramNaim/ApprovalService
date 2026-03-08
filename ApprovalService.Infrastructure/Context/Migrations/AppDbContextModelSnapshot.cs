@@ -147,6 +147,40 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.ToTable("ApprovalDecision", (string)null);
                 });
 
+            modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalDelegation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApprovalRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DelegatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FromUserId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ToUserId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalRequestId")
+                        .HasDatabaseName("IX_ApprovalDelegation_RequestId");
+
+                    b.ToTable("ApprovalDelegation", (string)null);
+                });
+
             modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalPolicy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -431,6 +465,17 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.Navigation("ApprovalRequest");
                 });
 
+            modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalDelegation", b =>
+                {
+                    b.HasOne("ApprovalService.Domain.Models.ApprovalRequest", "Request")
+                        .WithMany("Delegations")
+                        .HasForeignKey("ApprovalRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Request");
+                });
+
             modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalRoutingRule", b =>
                 {
                     b.HasOne("ApprovalService.Domain.Models.ApprovalPolicy", "Policy")
@@ -463,6 +508,8 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.Navigation("Comments");
 
                     b.Navigation("Decisions");
+
+                    b.Navigation("Delegations");
                 });
 #pragma warning restore 612, 618
         }

@@ -30,6 +30,8 @@ public static class ErrorStatusCodeMap
         Error.MakerCheckerViolation => 403,
         Error.ApproverNotAuthorized => 403,
         Error.OnlyMakerCanCancel => 403,
+        Error.CannotDelegateToMaker => 400,
+        Error.CannotDelegateToSelf => 400,
 
         Error.DatabaseError => 500,
         Error.MessagingError => 500,

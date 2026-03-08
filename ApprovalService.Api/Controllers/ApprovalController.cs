@@ -112,6 +112,26 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
         return ToActionResult(result);
     }
 
+    [HttpPost]
+    [Route("[action]")]
+    [EnableRateLimiting("write")]
+    public async Task<IActionResult> Delegate(DelegateRequestModel model, CancellationToken cancellationToken)
+    {
+        model.FromUserId = _currentUser.UserId!;
+        var result = await _service.Delegate(model, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost]
+    [Route("[action]")]
+    [EnableRateLimiting("write")]
+    public async Task<IActionResult> Reassign(ReassignRequestModel model, CancellationToken cancellationToken)
+    {
+        model.ReassignedByUserId = _currentUser.UserId!;
+        var result = await _service.Reassign(model, cancellationToken);
+        return ToActionResult(result);
+    }
+
     private IActionResult ToActionResult<T>(ResponseModel<T> response)
     {
         if (response.Success)

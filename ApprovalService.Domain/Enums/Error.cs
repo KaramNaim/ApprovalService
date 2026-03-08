@@ -27,6 +27,8 @@ public enum Error
     RequiredApprovalsExceeded = 1306,
     ApproverNotAuthorized = 1307,
     OnlyMakerCanCancel = 1308,
+    CannotDelegateToMaker = 1309,
+    CannotDelegateToSelf = 1310,
 
     // Policy (1400-1499)
     ApprovalPolicyNotFound = 1400,

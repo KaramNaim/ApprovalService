@@ -18,6 +18,7 @@ public partial class AppDbContext
     public DbSet<ApprovalRoutingRule> ApprovalRoutingRules { get; set; }
     public DbSet<IdempotencyRecord> IdempotencyRecords { get; set; }
     public DbSet<ApprovalComment> ApprovalComments { get; set; }
+    public DbSet<ApprovalDelegation> ApprovalDelegations { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
