@@ -49,10 +49,20 @@ public class ApprovalService : IApprovalService
         if (existing != null)
             return ResponseModel<Guid>.IsSuccess(existing.Id, "Approval request already exists.");
 
-        // Policy lookup: ApprovalService owns the approval rules
-        var policy = await _context.ApprovalPolicies
+        // Policy lookup: match entity type and amount range
+        var policyQuery = _context.ApprovalPolicies
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.EntityType == model.EntityType && p.IsActive == true);
+            .Where(p => p.EntityType == model.EntityType && p.IsActive == true);
+
+        if (model.Amount.HasValue)
+        {
+            var amount = model.Amount.Value;
+            policyQuery = policyQuery.Where(p =>
+                (!p.MinAmount.HasValue || p.MinAmount <= amount) &&
+                (!p.MaxAmount.HasValue || p.MaxAmount >= amount));
+        }
+
+        var policy = await policyQuery.FirstOrDefaultAsync();
 
         var request = new ApprovalRequest
         {

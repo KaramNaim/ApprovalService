@@ -20,6 +20,18 @@ public class CreateApprovalPolicyValidator : AbstractValidator<CreateApprovalPol
         RuleFor(x => x.MaxLevel)
             .GreaterThanOrEqualTo(0).WithMessage("MaxLevel must be zero or positive.");
 
+        RuleFor(x => x.MinAmount)
+            .GreaterThanOrEqualTo(0).When(x => x.MinAmount.HasValue)
+            .WithMessage("MinAmount must be zero or positive.");
+
+        RuleFor(x => x.MaxAmount)
+            .GreaterThan(0).When(x => x.MaxAmount.HasValue)
+            .WithMessage("MaxAmount must be greater than zero.");
+
+        RuleFor(x => x)
+            .Must(x => !x.MinAmount.HasValue || !x.MaxAmount.HasValue || x.MinAmount < x.MaxAmount)
+            .WithMessage("MinAmount must be less than MaxAmount.");
+
         RuleForEach(x => x.RoutingRules).ChildRules(rule =>
         {
             rule.RuleFor(r => r.AllowedRole).NotEmpty().MaximumLength(128);

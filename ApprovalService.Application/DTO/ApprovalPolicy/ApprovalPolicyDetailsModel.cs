@@ -9,6 +9,8 @@ public class ApprovalPolicyDetailsModel
     public ApprovalMode Mode { get; set; }
     public int RequiredApprovals { get; set; }
     public int MaxLevel { get; set; }
+    public decimal? MinAmount { get; set; }
+    public decimal? MaxAmount { get; set; }
     public bool? IsActive { get; set; }
     public DateTime? CreatedOn { get; set; }
     public List<RoutingRuleModel> RoutingRules { get; set; } = new();

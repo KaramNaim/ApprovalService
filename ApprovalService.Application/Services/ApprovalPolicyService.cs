@@ -29,12 +29,16 @@ public class ApprovalPolicyService : IApprovalPolicyService
 
     public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model, string performedBy, string? ipAddress = null)
     {
-        // Check if active policy already exists for this entity type
-        var existing = await _context.ApprovalPolicies
+        // Check for overlapping active policy with same entity type and amount range
+        var overlapping = await _context.ApprovalPolicies
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.EntityType == model.EntityType && p.IsActive == true);
+            .Where(p => p.EntityType == model.EntityType && p.IsActive == true)
+            .Where(p =>
+                (!p.MinAmount.HasValue || !model.MaxAmount.HasValue || p.MinAmount < model.MaxAmount) &&
+                (!p.MaxAmount.HasValue || !model.MinAmount.HasValue || p.MaxAmount > model.MinAmount))
+            .AnyAsync();
 
-        if (existing != null)
+        if (overlapping)
             return ResponseModel<Guid>.IsError(Error.DuplicateEntry);
 
         var policy = _mapper.Map<ApprovalPolicy>(model);
@@ -82,6 +86,8 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.Mode = model.Mode;
         policy.RequiredApprovals = model.RequiredApprovals;
         policy.MaxLevel = model.MaxLevel;
+        policy.MinAmount = model.MinAmount;
+        policy.MaxAmount = model.MaxAmount;
         policy.ModifiedOn = DateTime.UtcNow;
         policy.ModifiedBy = Guid.TryParse(performedBy, out var modifiedByGuid) ? modifiedByGuid : null;
 
@@ -182,6 +188,8 @@ public class ApprovalPolicyService : IApprovalPolicyService
         Mode = policy.Mode,
         RequiredApprovals = policy.RequiredApprovals,
         MaxLevel = policy.MaxLevel,
+        MinAmount = policy.MinAmount,
+        MaxAmount = policy.MaxAmount,
         IsActive = policy.IsActive,
         RoutingRules = policy.RoutingRules.Select(r => new ApprovalRoutingRule
         {

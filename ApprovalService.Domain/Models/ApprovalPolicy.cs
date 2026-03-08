@@ -10,6 +10,8 @@ public class ApprovalPolicy : BaseEntity
     public ApprovalMode Mode { get; set; }
     public int RequiredApprovals { get; set; }
     public int MaxLevel { get; set; }
+    public decimal? MinAmount { get; set; }
+    public decimal? MaxAmount { get; set; }
 
     // Navigation
     public ICollection<ApprovalRoutingRule> RoutingRules { get; set; } = new List<ApprovalRoutingRule>();

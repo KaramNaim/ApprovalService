@@ -17,10 +17,11 @@ public class ApprovalPolicyConfiguration : IEntityTypeConfiguration<ApprovalPoli
         builder.Property(e => e.Mode).IsRequired();
         builder.Property(e => e.RequiredApprovals).IsRequired();
 
-        // Only one active policy per entity type
+        builder.Property(e => e.MinAmount).HasColumnType("decimal(18,2)");
+        builder.Property(e => e.MaxAmount).HasColumnType("decimal(18,2)");
+
+        // Policy lookup: entity type + active status + amount range
         builder.HasIndex(e => new { e.EntityType, e.IsActive })
-            .HasFilter("[IsActive] = 1")
-            .IsUnique()
             .HasDatabaseName("IX_ApprovalPolicy_EntityType_Active");
     }
 }

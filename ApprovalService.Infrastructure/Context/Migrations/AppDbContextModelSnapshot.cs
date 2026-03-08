@@ -134,8 +134,14 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.Property<bool?>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("MaxAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("MaxLevel")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("MinAmount")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("Mode")
                         .HasColumnType("int");
@@ -152,9 +158,7 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EntityType", "IsActive")
-                        .IsUnique()
-                        .HasDatabaseName("IX_ApprovalPolicy_EntityType_Active")
-                        .HasFilter("[IsActive] = 1");
+                        .HasDatabaseName("IX_ApprovalPolicy_EntityType_Active");
 
                     b.ToTable("ApprovalPolicy", (string)null);
                 });
