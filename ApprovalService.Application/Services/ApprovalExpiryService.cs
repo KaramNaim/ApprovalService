@@ -72,6 +72,10 @@ public class ApprovalExpiryService : IApprovalExpiryService
                     EntityType = request.EntityType.ToString(),
                     EntityId = request.EntityId,
                     Reason = $"Auto-expired after {_options.TimeoutHours} hours timeout",
+                    RequestedByUserId = request.RequestedByUserId,
+                    Amount = request.Amount,
+                    Currency = request.Currency,
+                    Metadata = DeserializeMetadata(request.Metadata),
                     CorrelationId = request.CorrelationId,
                     Timestamp = DateTime.UtcNow
                 }, cancellationToken);
@@ -89,5 +93,20 @@ public class ApprovalExpiryService : IApprovalExpiryService
         }
 
         _logger.LogInformation("Successfully expired {Count}/{Total} approval requests", expiredCount, staleRequests.Count);
+    }
+
+    private static Dictionary<string, string>? DeserializeMetadata(string? metadata)
+    {
+        if (string.IsNullOrEmpty(metadata))
+            return null;
+
+        try
+        {
+            return Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, string>>(metadata);
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

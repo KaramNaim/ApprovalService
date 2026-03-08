@@ -128,6 +128,8 @@ public class ApprovalService : IApprovalService
 
         // Publish event BEFORE SaveChanges so MassTransit Outbox captures it
         // in the same DB transaction — ensuring atomicity (no lost events)
+        var metadata = DeserializeMetadata(request.Metadata);
+
         if (request.Status == ApprovalStatus.Approved)
         {
             await _eventPublisher.PublishAsync(new ApprovalApproved
@@ -136,6 +138,10 @@ public class ApprovalService : IApprovalService
                 EntityType = request.EntityType.ToString(),
                 EntityId = request.EntityId,
                 ApprovedBy = model.DecidedByUserId,
+                RequestedByUserId = request.RequestedByUserId,
+                Amount = request.Amount,
+                Currency = request.Currency,
+                Metadata = metadata,
                 CorrelationId = request.CorrelationId,
                 Timestamp = DateTime.UtcNow
             });
@@ -144,6 +150,9 @@ public class ApprovalService : IApprovalService
         }
         else if (request.Status == ApprovalStatus.PartiallyApproved)
         {
+            var nextLevel = request.Mode == ApprovalMode.Hierarchy ? request.CurrentLevel + 1 : 1;
+            var eligibleRoles = await _routingRuleValidator.GetEligibleRolesAsync(request.EntityType, nextLevel);
+
             await _eventPublisher.PublishAsync(new ApprovalPartiallyApproved
             {
                 ApprovalRequestId = request.Id,
@@ -152,6 +161,11 @@ public class ApprovalService : IApprovalService
                 ApprovedBy = model.DecidedByUserId,
                 CurrentApprovals = request.Decisions.Count(d => d.Decision == DecisionType.Approved),
                 RequiredApprovals = request.RequiredApprovals,
+                RequestedByUserId = request.RequestedByUserId,
+                Amount = request.Amount,
+                Currency = request.Currency,
+                Metadata = metadata,
+                EligibleApproverRoles = eligibleRoles,
                 CorrelationId = request.CorrelationId,
                 Timestamp = DateTime.UtcNow
             });
@@ -218,6 +232,10 @@ public class ApprovalService : IApprovalService
             EntityId = request.EntityId,
             RejectedBy = model.DecidedByUserId,
             Reason = model.Reason ?? string.Empty,
+            RequestedByUserId = request.RequestedByUserId,
+            Amount = request.Amount,
+            Currency = request.Currency,
+            Metadata = DeserializeMetadata(request.Metadata),
             CorrelationId = request.CorrelationId,
             Timestamp = DateTime.UtcNow
         });
@@ -360,4 +378,18 @@ public class ApprovalService : IApprovalService
             });
     }
 
+    private static Dictionary<string, string>? DeserializeMetadata(string? metadata)
+    {
+        if (string.IsNullOrEmpty(metadata))
+            return null;
+
+        try
+        {
+            return JsonConvert.DeserializeObject<Dictionary<string, string>>(metadata);
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }

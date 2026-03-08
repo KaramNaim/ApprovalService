@@ -36,4 +36,16 @@ public class RoutingRuleValidator : IRoutingRuleValidator
                         && r.ApprovalLevel == level
                         && userRoles.Contains(r.AllowedRole));
     }
+
+    public async Task<List<string>> GetEligibleRolesAsync(ApprovalEntityType entityType, int level)
+    {
+        return await _context.ApprovalRoutingRules
+            .AsNoTracking()
+            .Where(r => r.Policy.EntityType == entityType
+                     && r.Policy.IsActive == true
+                     && r.ApprovalLevel == level)
+            .Select(r => r.AllowedRole)
+            .Distinct()
+            .ToListAsync();
+    }
 }

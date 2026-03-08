@@ -11,11 +11,16 @@ namespace ApprovalService.Infrastructure.Messaging.Consumers;
 public class SubmitApprovalRequestConsumer : IConsumer<SubmitApprovalRequest>
 {
     private readonly IApprovalService _approvalService;
+    private readonly IRoutingRuleValidator _routingRuleValidator;
     private readonly ILogger<SubmitApprovalRequestConsumer> _logger;
 
-    public SubmitApprovalRequestConsumer(IApprovalService approvalService, ILogger<SubmitApprovalRequestConsumer> logger)
+    public SubmitApprovalRequestConsumer(
+        IApprovalService approvalService,
+        IRoutingRuleValidator routingRuleValidator,
+        ILogger<SubmitApprovalRequestConsumer> logger)
     {
         _approvalService = approvalService;
+        _routingRuleValidator = routingRuleValidator;
         _logger = logger;
     }
 
@@ -47,12 +52,17 @@ public class SubmitApprovalRequestConsumer : IConsumer<SubmitApprovalRequest>
 
         if (result.Success)
         {
+            var eligibleRoles = await _routingRuleValidator.GetEligibleRolesAsync(entityType, 1);
+
             await context.Publish(new ApprovalRequested
             {
                 ApprovalRequestId = result.Result,
                 EntityType = message.EntityType,
                 EntityId = message.EntityId,
                 RequestedBy = message.RequestedBy,
+                Amount = message.Amount,
+                Currency = message.Currency,
+                EligibleApproverRoles = eligibleRoles,
                 CorrelationId = message.CorrelationId,
                 Timestamp = DateTime.UtcNow
             });
