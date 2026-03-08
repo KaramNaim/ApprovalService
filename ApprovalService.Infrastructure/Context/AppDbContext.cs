@@ -16,6 +16,7 @@ public partial class AppDbContext
     public DbSet<ApprovalAuditLog> ApprovalAuditLogs { get; set; }
     public DbSet<PolicyAuditLog> PolicyAuditLogs { get; set; }
     public DbSet<ApprovalRoutingRule> ApprovalRoutingRules { get; set; }
+    public DbSet<IdempotencyRecord> IdempotencyRecords { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

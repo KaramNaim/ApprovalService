@@ -303,6 +303,32 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.ToTable("ApprovalRoutingRule", (string)null);
                 });
 
+            modelBuilder.Entity("ApprovalService.Domain.Models.IdempotencyRecord", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResponseBody")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("int");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("IX_IdempotencyRecord_ExpiresAt");
+
+                    b.ToTable("IdempotencyRecord", (string)null);
+                });
+
             modelBuilder.Entity("ApprovalService.Domain.Models.PolicyAuditLog", b =>
                 {
                     b.Property<Guid>("Id")

@@ -57,6 +57,7 @@ if (app.Environment.IsDevelopment())
 
 // Middleware pipeline
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<IdempotencyMiddleware>();
 app.UseExceptionHandler(_ => { });
 app.UseSerilogRequestLogging();
 

@@ -13,6 +13,7 @@ public interface IAppDbContext
     DbSet<ApprovalAuditLog> ApprovalAuditLogs { get; }
     DbSet<PolicyAuditLog> PolicyAuditLogs { get; }
     DbSet<ApprovalRoutingRule> ApprovalRoutingRules { get; }
+    DbSet<IdempotencyRecord> IdempotencyRecords { get; }
     #endregion
 
     #region EF Core
