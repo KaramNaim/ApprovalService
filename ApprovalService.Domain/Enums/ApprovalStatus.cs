@@ -7,5 +7,6 @@ public enum ApprovalStatus
     PartiallyApproved = 2,
     Approved = 3,
     Rejected = 4,
-    Expired = 5
+    Expired = 5,
+    Cancelled = 6
 }

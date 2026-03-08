@@ -10,12 +10,14 @@ public class ApprovalRequestSagaStateMachine : MassTransitStateMachine<ApprovalR
     public State Approved { get; private set; } = null!;
     public State Rejected { get; private set; } = null!;
     public State Expired { get; private set; } = null!;
+    public State Cancelled { get; private set; } = null!;
 
     public Event<ApprovalRequested> ApprovalRequested { get; private set; } = null!;
     public Event<ApprovalApproved> ApprovalApproved { get; private set; } = null!;
     public Event<ApprovalRejected> ApprovalRejected { get; private set; } = null!;
     public Event<ApprovalPartiallyApproved> ApprovalPartiallyApproved { get; private set; } = null!;
     public Event<ApprovalExpired> ApprovalExpired { get; private set; } = null!;
+    public Event<ApprovalCancelled> ApprovalCancelled { get; private set; } = null!;
 
     public ApprovalRequestSagaStateMachine()
     {
@@ -26,6 +28,7 @@ public class ApprovalRequestSagaStateMachine : MassTransitStateMachine<ApprovalR
         Event(() => ApprovalRejected, x => x.CorrelateById(ctx => ctx.Message.ApprovalRequestId));
         Event(() => ApprovalPartiallyApproved, x => x.CorrelateById(ctx => ctx.Message.ApprovalRequestId));
         Event(() => ApprovalExpired, x => x.CorrelateById(ctx => ctx.Message.ApprovalRequestId));
+        Event(() => ApprovalCancelled, x => x.CorrelateById(ctx => ctx.Message.ApprovalRequestId));
 
         Initially(
             When(ApprovalRequested)
@@ -58,6 +61,10 @@ public class ApprovalRequestSagaStateMachine : MassTransitStateMachine<ApprovalR
             When(ApprovalExpired)
                 .Then(ctx => ctx.Saga.CompletedAt = ctx.Message.Timestamp)
                 .TransitionTo(Expired)
+                .Finalize(),
+            When(ApprovalCancelled)
+                .Then(ctx => ctx.Saga.CompletedAt = ctx.Message.Timestamp)
+                .TransitionTo(Cancelled)
                 .Finalize());
 
         During(PartiallyApproved,
@@ -78,6 +85,10 @@ public class ApprovalRequestSagaStateMachine : MassTransitStateMachine<ApprovalR
             When(ApprovalExpired)
                 .Then(ctx => ctx.Saga.CompletedAt = ctx.Message.Timestamp)
                 .TransitionTo(Expired)
+                .Finalize(),
+            When(ApprovalCancelled)
+                .Then(ctx => ctx.Saga.CompletedAt = ctx.Message.Timestamp)
+                .TransitionTo(Cancelled)
                 .Finalize());
 
         SetCompletedWhenFinalized();

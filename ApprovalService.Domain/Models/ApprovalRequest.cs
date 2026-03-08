@@ -38,7 +38,7 @@ public class ApprovalRequest : BaseEntity
         int level, string reason, string ipAddress, string sessionId)
     {
         // Guard: terminal state
-        if (Status == ApprovalStatus.Approved || Status == ApprovalStatus.Rejected || Status == ApprovalStatus.Expired)
+        if (IsTerminal)
             return Error.TerminalState;
 
         // Guard: maker cannot be checker
@@ -134,7 +134,7 @@ public class ApprovalRequest : BaseEntity
     /// </summary>
     public Error Expire()
     {
-        if (Status == ApprovalStatus.Approved || Status == ApprovalStatus.Rejected || Status == ApprovalStatus.Expired)
+        if (IsTerminal)
             return Error.TerminalState;
 
         Status = ApprovalStatus.Expired;
@@ -145,11 +145,31 @@ public class ApprovalRequest : BaseEntity
     }
 
     /// <summary>
-    /// Returns true if the request is in a terminal state (Approved, Rejected, or Expired).
+    /// Cancels the request. Only the original maker can cancel.
+    /// Only valid from non-terminal states.
     /// </summary>
-    public bool IsTerminal => Status == ApprovalStatus.Approved
-                           || Status == ApprovalStatus.Rejected
-                           || Status == ApprovalStatus.Expired;
+    public Error Cancel(string cancelledByUserId)
+    {
+        if (IsTerminal)
+            return Error.TerminalState;
+
+        if (!string.Equals(RequestedByUserId, cancelledByUserId, StringComparison.OrdinalIgnoreCase))
+            return Error.OnlyMakerCanCancel;
+
+        Status = ApprovalStatus.Cancelled;
+        CompletedAt = DateTime.UtcNow;
+        ModifiedOn = DateTime.UtcNow;
+
+        return Error.None;
+    }
+
+    /// <summary>
+    /// Returns true if the request is in a terminal state.
+    /// </summary>
+    public bool IsTerminal => Status is ApprovalStatus.Approved
+                           or ApprovalStatus.Rejected
+                           or ApprovalStatus.Expired
+                           or ApprovalStatus.Cancelled;
 
     #endregion
 }

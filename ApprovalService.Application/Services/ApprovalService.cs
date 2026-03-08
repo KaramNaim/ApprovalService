@@ -258,6 +258,59 @@ public class ApprovalService : IApprovalService
         return ResponseModel<bool>.IsSuccess(true);
     }
 
+    public async Task<ResponseModel<bool>> Cancel(CancelRequestModel model)
+    {
+        var request = await _context.ApprovalRequests
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId);
+
+        if (request == null)
+            return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        var previousStatus = request.Status.ToString();
+        var result = request.Cancel(model.CancelledByUserId);
+
+        if (result != Error.None)
+            return ResponseModel<bool>.IsError(result);
+
+        // Audit log
+        await _auditLogWriter.WriteAsync(request.Id, "Cancelled", model.CancelledByUserId,
+            previousStatus, request.Status.ToString(),
+            model.Reason, model.IpAddress, request.CorrelationId);
+
+        // Publish event BEFORE SaveChanges so MassTransit Outbox captures it
+        await _eventPublisher.PublishAsync(new ApprovalCancelled
+        {
+            ApprovalRequestId = request.Id,
+            EntityType = request.EntityType.ToString(),
+            EntityId = request.EntityId,
+            CancelledByUserId = model.CancelledByUserId,
+            Reason = model.Reason,
+            RequestedByUserId = request.RequestedByUserId,
+            Amount = request.Amount,
+            Currency = request.Currency,
+            Metadata = DeserializeMetadata(request.Metadata),
+            CorrelationId = request.CorrelationId,
+            Timestamp = DateTime.UtcNow
+        });
+
+        _logger.LogInformation("Published ApprovalCancelled event for {ApprovalRequestId}", request.Id);
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            _logger.LogWarning(ex, "Concurrency conflict while cancelling request {ApprovalRequestId}.", request.Id);
+            return ResponseModel<bool>.IsError(Error.ConcurrencyConflict);
+        }
+
+        _logger.LogInformation("Approval request {ApprovalRequestId} cancelled by {UserId}. Reason: {Reason}",
+            request.Id, model.CancelledByUserId, model.Reason);
+
+        return ResponseModel<bool>.IsSuccess(true);
+    }
+
     public async Task<ResponseModel<ApprovalRequestDetailsModel>> GetById(Guid id)
     {
         var request = await _context.ApprovalRequests

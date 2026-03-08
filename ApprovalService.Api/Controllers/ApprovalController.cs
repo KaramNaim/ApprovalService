@@ -43,6 +43,16 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
         return await _service.Reject(model);
     }
 
+    [HttpPost]
+    [Route("[action]")]
+    [EnableRateLimiting("write")]
+    public async Task<ResponseModel<bool>> Cancel(CancelRequestModel model)
+    {
+        model.CancelledByUserId = _currentUser.UserId!;
+        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        return await _service.Cancel(model);
+    }
+
     [HttpGet]
     [Route("[action]")]
     [EnableRateLimiting("read")]
