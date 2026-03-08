@@ -70,6 +70,36 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.ToTable("ApprovalAuditLog", (string)null);
                 });
 
+            modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApprovalRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalRequestId", "CreatedAt")
+                        .HasDatabaseName("IX_ApprovalComment_RequestId_CreatedAt");
+
+                    b.ToTable("ApprovalComment", (string)null);
+                });
+
             modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalDecision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -379,6 +409,17 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.Navigation("ApprovalRequest");
                 });
 
+            modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalComment", b =>
+                {
+                    b.HasOne("ApprovalService.Domain.Models.ApprovalRequest", "Request")
+                        .WithMany("Comments")
+                        .HasForeignKey("ApprovalRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Request");
+                });
+
             modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalDecision", b =>
                 {
                     b.HasOne("ApprovalService.Domain.Models.ApprovalRequest", "ApprovalRequest")
@@ -419,6 +460,8 @@ namespace ApprovalService.Infrastructure.Context.Migrations
 
             modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalRequest", b =>
                 {
+                    b.Navigation("Comments");
+
                     b.Navigation("Decisions");
                 });
 #pragma warning restore 612, 618

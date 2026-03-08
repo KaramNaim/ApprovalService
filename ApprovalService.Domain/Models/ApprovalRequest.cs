@@ -26,6 +26,7 @@ public class ApprovalRequest : BaseEntity
 
     // Navigation
     public ICollection<ApprovalDecision> Decisions { get; set; } = new List<ApprovalDecision>();
+    public ICollection<ApprovalComment> Comments { get; set; } = new List<ApprovalComment>();
 
     #region Domain Logic
 

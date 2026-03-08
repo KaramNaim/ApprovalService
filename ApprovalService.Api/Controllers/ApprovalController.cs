@@ -93,6 +93,25 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
         return ToActionResult(result);
     }
 
+    [HttpPost]
+    [Route("[action]")]
+    [EnableRateLimiting("write")]
+    public async Task<IActionResult> AddComment(AddCommentModel model, CancellationToken cancellationToken)
+    {
+        model.UserId = _currentUser.UserId!;
+        var result = await _service.AddComment(model, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpGet]
+    [Route("[action]")]
+    [EnableRateLimiting("read")]
+    public async Task<IActionResult> GetComments(Guid approvalRequestId, CancellationToken cancellationToken)
+    {
+        var result = await _service.GetComments(approvalRequestId, cancellationToken);
+        return ToActionResult(result);
+    }
+
     private IActionResult ToActionResult<T>(ResponseModel<T> response)
     {
         if (response.Success)

@@ -14,4 +14,6 @@ public interface IApprovalService
     Task<ResponseModel<TableResponse<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null, int pageIndex = 0, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<ResponseModel<List<ApprovalHistoryModel>>> GetHistory(Guid approvalRequestId, CancellationToken cancellationToken = default);
     Task<ResponseModel<TableResponse<ApprovalRequestSSRModel>>> GetListSSR(string request, CancellationToken cancellationToken = default);
+    Task<ResponseModel<Guid>> AddComment(AddCommentModel model, CancellationToken cancellationToken = default);
+    Task<ResponseModel<List<CommentDetailsModel>>> GetComments(Guid approvalRequestId, CancellationToken cancellationToken = default);
 }

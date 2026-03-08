@@ -441,6 +441,59 @@ public class ApprovalService : IApprovalService
             });
     }
 
+    public async Task<ResponseModel<Guid>> AddComment(AddCommentModel model, CancellationToken cancellationToken = default)
+    {
+        var exists = await _context.ApprovalRequests
+            .AsNoTracking()
+            .AnyAsync(r => r.Id == model.ApprovalRequestId, cancellationToken);
+
+        if (!exists)
+            return ResponseModel<Guid>.IsError(Error.EntityNotFound);
+
+        var comment = new ApprovalComment
+        {
+            Id = Guid.NewGuid(),
+            ApprovalRequestId = model.ApprovalRequestId,
+            UserId = model.UserId,
+            Message = model.Message,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _context.ApprovalComments.AddAsync(comment, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Comment {CommentId} added to approval request {ApprovalRequestId} by {UserId}",
+            comment.Id, model.ApprovalRequestId, model.UserId);
+
+        return ResponseModel<Guid>.IsSuccess(comment.Id);
+    }
+
+    public async Task<ResponseModel<List<CommentDetailsModel>>> GetComments(Guid approvalRequestId, CancellationToken cancellationToken = default)
+    {
+        var exists = await _context.ApprovalRequests
+            .AsNoTracking()
+            .AnyAsync(r => r.Id == approvalRequestId, cancellationToken);
+
+        if (!exists)
+            return ResponseModel<List<CommentDetailsModel>>.IsError(Error.EntityNotFound);
+
+        var comments = await _context.ApprovalComments
+            .AsNoTracking()
+            .Where(c => c.ApprovalRequestId == approvalRequestId)
+            .OrderBy(c => c.CreatedAt)
+            .Select(c => new CommentDetailsModel
+            {
+                Id = c.Id,
+                ApprovalRequestId = c.ApprovalRequestId,
+                UserId = c.UserId,
+                Message = c.Message,
+                CreatedAt = c.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return ResponseModel<List<CommentDetailsModel>>.IsSuccess(comments);
+    }
+
     private static Dictionary<string, string>? DeserializeMetadata(string? metadata)
     {
         if (string.IsNullOrEmpty(metadata))

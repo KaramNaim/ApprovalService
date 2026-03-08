@@ -14,6 +14,7 @@ public interface IAppDbContext
     DbSet<PolicyAuditLog> PolicyAuditLogs { get; }
     DbSet<ApprovalRoutingRule> ApprovalRoutingRules { get; }
     DbSet<IdempotencyRecord> IdempotencyRecords { get; }
+    DbSet<ApprovalComment> ApprovalComments { get; }
     #endregion
 
     #region EF Core
