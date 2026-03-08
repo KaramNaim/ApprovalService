@@ -15,6 +15,7 @@ using ApprovalService.Infrastructure.Messaging.Consumers;
 using ApprovalService.Infrastructure.Messaging.Publishers;
 using ApprovalService.Infrastructure.Messaging.Saga;
 using PG.Auth.Client.Extensions;
+using ApprovalService.Infrastructure.Messaging.Filters;
 using IIntegrationEventPublisher = ApprovalService.Application.Interfaces.IIntegrationEventPublisher;
 using System.Reflection;
 
@@ -82,6 +83,8 @@ public static class ServiceRegistration
                     TimeSpan.FromSeconds(1),
                     TimeSpan.FromSeconds(15),
                     TimeSpan.FromSeconds(5)));
+
+                cfg.UseConsumeFilter(typeof(CorrelationIdLogFilter<>), context);
 
                 cfg.ConfigureEndpoints(context);
             });

@@ -1,4 +1,5 @@
 using ApprovalService.Api.Common;
+using ApprovalService.Api.Middleware;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PG.Auth.Client.Extensions;
 using Scalar.AspNetCore;
@@ -45,6 +46,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 // Middleware pipeline
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
 
