@@ -8,4 +8,5 @@ public class CreateApprovalPolicyModel
     public ApprovalMode Mode { get; set; }
     public int RequiredApprovals { get; set; }
     public int MaxLevel { get; set; }
+    public List<RoutingRuleModel> RoutingRules { get; set; } = new();
 }

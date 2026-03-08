@@ -9,4 +9,5 @@ public class ApproveRequestModel
     public string? Reason { get; set; }
     public string? IpAddress { get; set; }
     public string? SessionId { get; set; }
+    public List<string> UserRoles { get; set; } = new();
 }

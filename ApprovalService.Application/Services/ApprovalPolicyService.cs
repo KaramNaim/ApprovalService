@@ -43,6 +43,20 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.CreatedOn = DateTime.UtcNow;
         policy.CreatedBy = Guid.TryParse(performedBy, out var createdByGuid) ? createdByGuid : null;
 
+        // Map routing rules
+        foreach (var rule in model.RoutingRules)
+        {
+            policy.RoutingRules.Add(new ApprovalRoutingRule
+            {
+                Id = Guid.NewGuid(),
+                ApprovalPolicyId = policy.Id,
+                ApprovalLevel = rule.ApprovalLevel,
+                AllowedRole = rule.AllowedRole,
+                CreatedOn = DateTime.UtcNow,
+                IsActive = true
+            });
+        }
+
         await _context.ApprovalPolicies.AddAsync(policy);
 
         await _auditLogWriter.WriteAsync(policy.Id, "Created", performedBy, null, policy, ipAddress);
@@ -56,7 +70,9 @@ public class ApprovalPolicyService : IApprovalPolicyService
 
     public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model, string performedBy, string? ipAddress = null)
     {
-        var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == model.Id);
+        var policy = await _context.ApprovalPolicies
+            .Include(p => p.RoutingRules)
+            .FirstOrDefaultAsync(p => p.Id == model.Id);
 
         if (policy == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
@@ -69,6 +85,21 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.ModifiedOn = DateTime.UtcNow;
         policy.ModifiedBy = Guid.TryParse(performedBy, out var modifiedByGuid) ? modifiedByGuid : null;
 
+        // Replace routing rules
+        _context.ApprovalRoutingRules.RemoveRange(policy.RoutingRules);
+        foreach (var rule in model.RoutingRules)
+        {
+            policy.RoutingRules.Add(new ApprovalRoutingRule
+            {
+                Id = Guid.NewGuid(),
+                ApprovalPolicyId = policy.Id,
+                ApprovalLevel = rule.ApprovalLevel,
+                AllowedRole = rule.AllowedRole,
+                CreatedOn = DateTime.UtcNow,
+                IsActive = true
+            });
+        }
+
         await _auditLogWriter.WriteAsync(policy.Id, "Updated", performedBy, previousState, policy, ipAddress);
 
         await _context.SaveChangesAsync();
@@ -80,6 +111,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
     {
         var policy = await _context.ApprovalPolicies
             .AsNoTracking()
+            .Include(p => p.RoutingRules)
             .FirstOrDefaultAsync(p => p.EntityType == entityType && p.IsActive == true);
 
         if (policy == null)
@@ -93,6 +125,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
     {
         var policies = await _context.ApprovalPolicies
             .AsNoTracking()
+            .Include(p => p.RoutingRules)
             .OrderBy(p => p.EntityType)
             .ToListAsync();
 
@@ -121,12 +154,39 @@ public class ApprovalPolicyService : IApprovalPolicyService
         return ResponseModel<bool>.IsSuccess(true);
     }
 
+    public async Task<ResponseModel<List<RoutingRuleModel>>> GetRoutingRules(ApprovalEntityType entityType, int? level = null)
+    {
+        var query = _context.ApprovalRoutingRules
+            .AsNoTracking()
+            .Where(r => r.Policy.EntityType == entityType && r.Policy.IsActive == true);
+
+        if (level.HasValue)
+            query = query.Where(r => r.ApprovalLevel == level.Value);
+
+        var rules = await query
+            .OrderBy(r => r.ApprovalLevel)
+            .ThenBy(r => r.AllowedRole)
+            .Select(r => new RoutingRuleModel
+            {
+                ApprovalLevel = r.ApprovalLevel,
+                AllowedRole = r.AllowedRole
+            })
+            .ToListAsync();
+
+        return ResponseModel<List<RoutingRuleModel>>.IsSuccess(rules);
+    }
+
     private static ApprovalPolicy SnapshotPolicy(ApprovalPolicy policy) => new()
     {
         EntityType = policy.EntityType,
         Mode = policy.Mode,
         RequiredApprovals = policy.RequiredApprovals,
         MaxLevel = policy.MaxLevel,
-        IsActive = policy.IsActive
+        IsActive = policy.IsActive,
+        RoutingRules = policy.RoutingRules.Select(r => new ApprovalRoutingRule
+        {
+            ApprovalLevel = r.ApprovalLevel,
+            AllowedRole = r.AllowedRole
+        }).ToList()
     };
 }

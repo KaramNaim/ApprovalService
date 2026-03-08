@@ -11,4 +11,5 @@ public class ApprovalPolicyDetailsModel
     public int MaxLevel { get; set; }
     public bool? IsActive { get; set; }
     public DateTime? CreatedOn { get; set; }
+    public List<RoutingRuleModel> RoutingRules { get; set; } = new();
 }

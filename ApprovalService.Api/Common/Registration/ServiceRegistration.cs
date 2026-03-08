@@ -38,6 +38,7 @@ public static class ServiceRegistration
         services.AddScoped<IApprovalService, ApprovalService.Application.Services.ApprovalService>();
         services.AddScoped<IApprovalPolicyService, ApprovalPolicyService>();
         services.AddScoped<IApprovalExpiryService, ApprovalExpiryService>();
+        services.AddScoped<IRoutingRuleValidator, RoutingRuleValidator>();
 
         // Integration Event Publisher
         services.AddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();

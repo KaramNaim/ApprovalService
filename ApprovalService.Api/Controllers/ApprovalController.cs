@@ -26,6 +26,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
         model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
         model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
         model.SessionId = _currentUser.SessionId;
+        model.UserRoles = _currentUser.Roles.ToList();
         return await _service.Approve(model);
     }
 
@@ -38,6 +39,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
         model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
         model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
         model.SessionId = _currentUser.SessionId;
+        model.UserRoles = _currentUser.Roles.ToList();
         return await _service.Reject(model);
     }
 

@@ -11,4 +11,5 @@ public interface IApprovalPolicyService
     Task<ResponseModel<ApprovalPolicyDetailsModel>> GetByEntityType(ApprovalEntityType entityType);
     Task<ResponseModel<List<ApprovalPolicyDetailsModel>>> GetAll();
     Task<ResponseModel<bool>> SetActive(Guid id, bool isActive, string performedBy, string? ipAddress = null);
+    Task<ResponseModel<List<RoutingRuleModel>>> GetRoutingRules(ApprovalEntityType entityType, int? level = null);
 }

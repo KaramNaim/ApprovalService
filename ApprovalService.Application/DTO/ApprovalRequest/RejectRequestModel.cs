@@ -9,4 +9,5 @@ public class RejectRequestModel
     public string Reason { get; set; } = string.Empty;
     public string? IpAddress { get; set; }
     public string? SessionId { get; set; }
+    public List<string> UserRoles { get; set; } = new();
 }

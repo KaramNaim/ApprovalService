@@ -1,5 +1,6 @@
 using ApprovalService.Api.Common.Middleware;
 using ApprovalService.Api.Common.Registration;
+using ApprovalService.Infrastructure.Context;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PG.Auth.Client.Extensions;
 using Scalar.AspNetCore;
@@ -44,6 +45,15 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Seed development data
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var seedLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    await SeedData.InitializeAsync(dbContext, seedLogger);
+}
 
 // Middleware pipeline
 app.UseMiddleware<CorrelationIdMiddleware>();

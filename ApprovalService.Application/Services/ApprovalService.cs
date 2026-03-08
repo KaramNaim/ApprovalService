@@ -21,15 +21,18 @@ public class ApprovalService : IApprovalService
     private readonly ILogger<ApprovalService> _logger;
     private readonly IIntegrationEventPublisher _eventPublisher;
     private readonly IAuditLogWriter _auditLogWriter;
+    private readonly IRoutingRuleValidator _routingRuleValidator;
 
     public ApprovalService(IAppDbContext context, IMapper mapper, ILogger<ApprovalService> logger,
-        IIntegrationEventPublisher eventPublisher, IAuditLogWriter auditLogWriter)
+        IIntegrationEventPublisher eventPublisher, IAuditLogWriter auditLogWriter,
+        IRoutingRuleValidator routingRuleValidator)
     {
         _context = context;
         _mapper = mapper;
         _logger = logger;
         _eventPublisher = eventPublisher;
         _auditLogWriter = auditLogWriter;
+        _routingRuleValidator = routingRuleValidator;
     }
 
     public async Task<ResponseModel<Guid>> Submit(CreateApprovalRequestModel model)
@@ -97,6 +100,17 @@ public class ApprovalService : IApprovalService
 
         if (request == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        // Routing rule authorization
+        var isAuthorized = await _routingRuleValidator.IsAuthorizedAsync(
+            request.EntityType, model.Level, model.UserRoles);
+
+        if (!isAuthorized)
+        {
+            _logger.LogWarning("User {UserId} not authorized to approve request {ApprovalRequestId} at level {Level}",
+                model.DecidedByUserId, request.Id, model.Level);
+            return ResponseModel<bool>.IsError(Error.ApproverNotAuthorized);
+        }
 
         var previousStatus = request.Status.ToString();
         var result = request.AddDecision(
@@ -169,6 +183,17 @@ public class ApprovalService : IApprovalService
 
         if (request == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
+
+        // Routing rule authorization
+        var isAuthorized = await _routingRuleValidator.IsAuthorizedAsync(
+            request.EntityType, model.Level, model.UserRoles);
+
+        if (!isAuthorized)
+        {
+            _logger.LogWarning("User {UserId} not authorized to reject request {ApprovalRequestId} at level {Level}",
+                model.DecidedByUserId, request.Id, model.Level);
+            return ResponseModel<bool>.IsError(Error.ApproverNotAuthorized);
+        }
 
         var previousStatus = request.Status.ToString();
         var result = request.AddDecision(

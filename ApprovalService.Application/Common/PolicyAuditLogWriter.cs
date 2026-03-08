@@ -38,6 +38,11 @@ public class PolicyAuditLogWriter : IPolicyAuditLogWriter
             policy.Mode,
             policy.RequiredApprovals,
             policy.MaxLevel,
-            policy.IsActive
+            policy.IsActive,
+            RoutingRules = policy.RoutingRules.Select(r => new
+            {
+                r.ApprovalLevel,
+                r.AllowedRole
+            })
         });
 }

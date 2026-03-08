@@ -15,6 +15,7 @@ public partial class AppDbContext
     public DbSet<ApprovalPolicy> ApprovalPolicies { get; set; }
     public DbSet<ApprovalAuditLog> ApprovalAuditLogs { get; set; }
     public DbSet<PolicyAuditLog> PolicyAuditLogs { get; set; }
+    public DbSet<ApprovalRoutingRule> ApprovalRoutingRules { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

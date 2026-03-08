@@ -256,6 +256,49 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.ToTable("ApprovalRequest", (string)null);
                 });
 
+            modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalRoutingRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AllowedRole")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("ApprovalLevel")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ApprovalPolicyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool?>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalPolicyId")
+                        .HasDatabaseName("IX_ApprovalRoutingRule_PolicyId");
+
+                    b.HasIndex("ApprovalPolicyId", "ApprovalLevel", "AllowedRole")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ApprovalRoutingRule_Policy_Level_Role");
+
+                    b.ToTable("ApprovalRoutingRule", (string)null);
+                });
+
             modelBuilder.Entity("ApprovalService.Domain.Models.PolicyAuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -317,6 +360,17 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.Navigation("ApprovalRequest");
                 });
 
+            modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalRoutingRule", b =>
+                {
+                    b.HasOne("ApprovalService.Domain.Models.ApprovalPolicy", "Policy")
+                        .WithMany("RoutingRules")
+                        .HasForeignKey("ApprovalPolicyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Policy");
+                });
+
             modelBuilder.Entity("ApprovalService.Domain.Models.PolicyAuditLog", b =>
                 {
                     b.HasOne("ApprovalService.Domain.Models.ApprovalPolicy", "Policy")
@@ -326,6 +380,11 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                         .IsRequired();
 
                     b.Navigation("Policy");
+                });
+
+            modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalPolicy", b =>
+                {
+                    b.Navigation("RoutingRules");
                 });
 
             modelBuilder.Entity("ApprovalService.Domain.Models.ApprovalRequest", b =>

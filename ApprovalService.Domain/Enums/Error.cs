@@ -25,6 +25,7 @@ public enum Error
     LevelExceeded = 1304,
     MaxLevelExceeded = 1305,
     RequiredApprovalsExceeded = 1306,
+    ApproverNotAuthorized = 1307,
 
     // Policy (1400-1499)
     ApprovalPolicyNotFound = 1400,

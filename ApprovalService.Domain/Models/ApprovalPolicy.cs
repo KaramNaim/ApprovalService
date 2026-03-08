@@ -10,4 +10,7 @@ public class ApprovalPolicy : BaseEntity
     public ApprovalMode Mode { get; set; }
     public int RequiredApprovals { get; set; }
     public int MaxLevel { get; set; }
+
+    // Navigation
+    public ICollection<ApprovalRoutingRule> RoutingRules { get; set; } = new List<ApprovalRoutingRule>();
 }

@@ -22,6 +22,7 @@ public class ApprovalServiceTests
     private readonly ILogger<ApprovalServiceImpl> _logger;
     private readonly IIntegrationEventPublisher _eventPublisher;
     private readonly IAuditLogWriter _auditLogWriter;
+    private readonly IRoutingRuleValidator _routingRuleValidator;
     private readonly ApprovalServiceImpl _sut;
 
     public ApprovalServiceTests()
@@ -31,7 +32,10 @@ public class ApprovalServiceTests
         _logger = Substitute.For<ILogger<ApprovalServiceImpl>>();
         _eventPublisher = Substitute.For<IIntegrationEventPublisher>();
         _auditLogWriter = Substitute.For<IAuditLogWriter>();
-        _sut = new ApprovalServiceImpl(_context, _mapper, _logger, _eventPublisher, _auditLogWriter);
+        _routingRuleValidator = Substitute.For<IRoutingRuleValidator>();
+        _routingRuleValidator.IsAuthorizedAsync(Arg.Any<ApprovalEntityType>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(true);
+        _sut = new ApprovalServiceImpl(_context, _mapper, _logger, _eventPublisher, _auditLogWriter, _routingRuleValidator);
     }
 
     #region Approve

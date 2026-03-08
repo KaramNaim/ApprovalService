@@ -11,6 +11,7 @@ using ApprovalService.Domain.Enums;
 using ApprovalService.Domain.Models;
 using ApprovalService.Infrastructure.Context;
 using ApprovalService.Integration.Tests.Fixtures;
+using ApprovalService.Application.Services;
 using NSubstitute;
 using ApprovalServiceImpl = ApprovalService.Application.Services.ApprovalService;
 
@@ -34,7 +35,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var logger = Substitute.For<ILogger<ApprovalServiceImpl>>();
         _eventPublisher = Substitute.For<IIntegrationEventPublisher>();
         var auditLogWriter = new AuditLogWriter(_context);
-        _sut = new ApprovalServiceImpl(_context, mapper, logger, _eventPublisher, auditLogWriter);
+        var routingRuleValidator = new RoutingRuleValidator(_context);
+        _sut = new ApprovalServiceImpl(_context, mapper, logger, _eventPublisher, auditLogWriter, routingRuleValidator);
     }
 
     public void Dispose()
