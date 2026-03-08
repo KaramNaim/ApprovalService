@@ -19,7 +19,7 @@ using ApprovalService.Infrastructure.Messaging.Filters;
 using IIntegrationEventPublisher = ApprovalService.Application.Interfaces.IIntegrationEventPublisher;
 using System.Reflection;
 
-namespace ApprovalService.Api.Common;
+namespace ApprovalService.Api.Common.Registration;
 
 public static class ServiceRegistration
 {

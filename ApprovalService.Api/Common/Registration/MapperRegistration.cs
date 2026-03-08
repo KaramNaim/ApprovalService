@@ -2,7 +2,7 @@ using Mapster;
 using MapsterMapper;
 using ApprovalService.Application.Mapper;
 
-namespace ApprovalService.Api.Common;
+namespace ApprovalService.Api.Common.Registration;
 
 public static class MapperRegistration
 {

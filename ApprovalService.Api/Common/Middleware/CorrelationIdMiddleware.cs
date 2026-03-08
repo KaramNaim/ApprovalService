@@ -1,6 +1,6 @@
 using Serilog.Context;
 
-namespace ApprovalService.Api.Middleware;
+namespace ApprovalService.Api.Common.Middleware;
 
 public class CorrelationIdMiddleware
 {

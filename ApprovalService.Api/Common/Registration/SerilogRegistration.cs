@@ -4,7 +4,7 @@ using Serilog;
 using Serilog.Events;
 using Serilog.Formatting.Json;
 
-namespace ApprovalService.Api.Common;
+namespace ApprovalService.Api.Common.Registration;
 
 public static class SerilogRegistration
 {

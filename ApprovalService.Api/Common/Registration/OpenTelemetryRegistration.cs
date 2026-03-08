@@ -2,7 +2,7 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using OpenTelemetry.ResourceDetectors.AWS;
 
-namespace ApprovalService.Api.Common;
+namespace ApprovalService.Api.Common.Registration;
 
 public static class OpenTelemetryRegistration
 {

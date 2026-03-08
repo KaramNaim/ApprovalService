@@ -2,7 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using ApprovalService.Domain.Common;
 
-namespace ApprovalService.Api.Common;
+namespace ApprovalService.Api.Common.Middleware;
 
 public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {

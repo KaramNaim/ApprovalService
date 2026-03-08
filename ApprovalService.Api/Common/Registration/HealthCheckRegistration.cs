@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using RabbitMQ.Client;
 
-namespace ApprovalService.Api.Common;
+namespace ApprovalService.Api.Common.Registration;
 
 public static class HealthCheckRegistration
 {
