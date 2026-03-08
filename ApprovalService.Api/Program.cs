@@ -1,4 +1,5 @@
 using ApprovalService.Api.Common;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PG.Auth.Client.Extensions;
 using Scalar.AspNetCore;
 using Serilog;
@@ -71,6 +72,15 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.UseResponseCompression();
 app.MapControllers();
-app.MapHealthChecks("/health");
+
+// Health probes: liveness (process alive) and readiness (dependencies healthy)
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
 
 app.Run();
