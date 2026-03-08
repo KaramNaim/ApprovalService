@@ -27,7 +27,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         _auditLogWriter = auditLogWriter;
     }
 
-    public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model, string performedBy, string? ipAddress = null)
+    public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model, string performedBy, string? ipAddress = null, CancellationToken cancellationToken = default)
     {
         // Check for overlapping active policy with same entity type and amount range
         var overlapping = await _context.ApprovalPolicies
@@ -36,7 +36,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
             .Where(p =>
                 (!p.MinAmount.HasValue || !model.MaxAmount.HasValue || p.MinAmount < model.MaxAmount) &&
                 (!p.MaxAmount.HasValue || !model.MinAmount.HasValue || p.MaxAmount > model.MinAmount))
-            .AnyAsync();
+            .AnyAsync(cancellationToken);
 
         if (overlapping)
             return ResponseModel<Guid>.IsError(Error.DuplicateEntry);
@@ -61,22 +61,22 @@ public class ApprovalPolicyService : IApprovalPolicyService
             });
         }
 
-        await _context.ApprovalPolicies.AddAsync(policy);
+        await _context.ApprovalPolicies.AddAsync(policy, cancellationToken);
 
         await _auditLogWriter.WriteAsync(policy.Id, "Created", performedBy, null, policy, ipAddress);
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Approval policy {PolicyId} created for {EntityType} by {PerformedBy}", policy.Id, model.EntityType, performedBy);
 
         return ResponseModel<Guid>.IsSuccess(policy.Id);
     }
 
-    public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model, string performedBy, string? ipAddress = null)
+    public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model, string performedBy, string? ipAddress = null, CancellationToken cancellationToken = default)
     {
         var policy = await _context.ApprovalPolicies
             .Include(p => p.RoutingRules)
-            .FirstOrDefaultAsync(p => p.Id == model.Id);
+            .FirstOrDefaultAsync(p => p.Id == model.Id, cancellationToken);
 
         if (policy == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
@@ -108,17 +108,17 @@ public class ApprovalPolicyService : IApprovalPolicyService
 
         await _auditLogWriter.WriteAsync(policy.Id, "Updated", performedBy, previousState, policy, ipAddress);
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<ApprovalPolicyDetailsModel>> GetByEntityType(ApprovalEntityType entityType)
+    public async Task<ResponseModel<ApprovalPolicyDetailsModel>> GetByEntityType(ApprovalEntityType entityType, CancellationToken cancellationToken = default)
     {
         var policy = await _context.ApprovalPolicies
             .AsNoTracking()
             .Include(p => p.RoutingRules)
-            .FirstOrDefaultAsync(p => p.EntityType == entityType && p.IsActive == true);
+            .FirstOrDefaultAsync(p => p.EntityType == entityType && p.IsActive == true, cancellationToken);
 
         if (policy == null)
             return ResponseModel<ApprovalPolicyDetailsModel>.IsError(Error.EntityNotFound);
@@ -127,21 +127,21 @@ public class ApprovalPolicyService : IApprovalPolicyService
         return ResponseModel<ApprovalPolicyDetailsModel>.IsSuccess(dto);
     }
 
-    public async Task<ResponseModel<List<ApprovalPolicyDetailsModel>>> GetAll()
+    public async Task<ResponseModel<List<ApprovalPolicyDetailsModel>>> GetAll(CancellationToken cancellationToken = default)
     {
         var policies = await _context.ApprovalPolicies
             .AsNoTracking()
             .Include(p => p.RoutingRules)
             .OrderBy(p => p.EntityType)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var dtos = _mapper.Map<List<ApprovalPolicyDetailsModel>>(policies);
         return ResponseModel<List<ApprovalPolicyDetailsModel>>.IsSuccess(dtos);
     }
 
-    public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive, string performedBy, string? ipAddress = null)
+    public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive, string performedBy, string? ipAddress = null, CancellationToken cancellationToken = default)
     {
-        var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == id);
+        var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
         if (policy == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
@@ -155,12 +155,12 @@ public class ApprovalPolicyService : IApprovalPolicyService
         var action = isActive ? "Activated" : "Deactivated";
         await _auditLogWriter.WriteAsync(policy.Id, action, performedBy, previousState, policy, ipAddress);
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<List<RoutingRuleModel>>> GetRoutingRules(ApprovalEntityType entityType, int? level = null)
+    public async Task<ResponseModel<List<RoutingRuleModel>>> GetRoutingRules(ApprovalEntityType entityType, int? level = null, CancellationToken cancellationToken = default)
     {
         var query = _context.ApprovalRoutingRules
             .AsNoTracking()
@@ -177,7 +177,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
                 ApprovalLevel = r.ApprovalLevel,
                 AllowedRole = r.AllowedRole
             })
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return ResponseModel<List<RoutingRuleModel>>.IsSuccess(rules);
     }

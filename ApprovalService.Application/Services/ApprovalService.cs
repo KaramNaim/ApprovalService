@@ -35,7 +35,7 @@ public class ApprovalService : IApprovalService
         _routingRuleValidator = routingRuleValidator;
     }
 
-    public async Task<ResponseModel<Guid>> Submit(CreateApprovalRequestModel model)
+    public async Task<ResponseModel<Guid>> Submit(CreateApprovalRequestModel model, CancellationToken cancellationToken = default)
     {
         // Idempotency: check if request already exists for this entity
         var existing = await _context.ApprovalRequests
@@ -44,7 +44,7 @@ public class ApprovalService : IApprovalService
                                    && r.EntityId == model.EntityId
                                    && r.Status != ApprovalStatus.Approved
                                    && r.Status != ApprovalStatus.Rejected
-                                   && r.Status != ApprovalStatus.Expired);
+                                   && r.Status != ApprovalStatus.Expired, cancellationToken);
 
         if (existing != null)
             return ResponseModel<Guid>.IsSuccess(existing.Id, "Approval request already exists.");
@@ -62,7 +62,7 @@ public class ApprovalService : IApprovalService
                 (!p.MaxAmount.HasValue || p.MaxAmount >= amount));
         }
 
-        var policy = await policyQuery.FirstOrDefaultAsync();
+        var policy = await policyQuery.FirstOrDefaultAsync(cancellationToken);
 
         var request = new ApprovalRequest
         {
@@ -86,7 +86,7 @@ public class ApprovalService : IApprovalService
             IsActive = true
         };
 
-        await _context.ApprovalRequests.AddAsync(request);
+        await _context.ApprovalRequests.AddAsync(request, cancellationToken);
 
         // Audit log
         await _auditLogWriter.WriteAsync(request.Id, "Submitted", model.RequestedByUserId,
@@ -94,7 +94,7 @@ public class ApprovalService : IApprovalService
             $"Approval request submitted for {model.EntityType}/{model.EntityId}",
             model.IpAddress, model.CorrelationId);
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Approval request {ApprovalRequestId} submitted for {EntityType}/{EntityId} by {UserId}",
             request.Id, model.EntityType, model.EntityId, model.RequestedByUserId);
@@ -102,11 +102,11 @@ public class ApprovalService : IApprovalService
         return ResponseModel<Guid>.IsSuccess(request.Id);
     }
 
-    public async Task<ResponseModel<bool>> Approve(ApproveRequestModel model)
+    public async Task<ResponseModel<bool>> Approve(ApproveRequestModel model, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .Include(r => r.Decisions)
-            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId);
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId, cancellationToken);
 
         if (request == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
@@ -185,7 +185,7 @@ public class ApprovalService : IApprovalService
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -199,11 +199,11 @@ public class ApprovalService : IApprovalService
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<bool>> Reject(RejectRequestModel model)
+    public async Task<ResponseModel<bool>> Reject(RejectRequestModel model, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .Include(r => r.Decisions)
-            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId);
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId, cancellationToken);
 
         if (request == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
@@ -254,7 +254,7 @@ public class ApprovalService : IApprovalService
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -268,10 +268,10 @@ public class ApprovalService : IApprovalService
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<bool>> Cancel(CancelRequestModel model)
+    public async Task<ResponseModel<bool>> Cancel(CancelRequestModel model, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
-            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId);
+            .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId, cancellationToken);
 
         if (request == null)
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
@@ -307,7 +307,7 @@ public class ApprovalService : IApprovalService
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -321,12 +321,12 @@ public class ApprovalService : IApprovalService
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<ApprovalRequestDetailsModel>> GetById(Guid id)
+    public async Task<ResponseModel<ApprovalRequestDetailsModel>> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .AsNoTracking()
             .Include(r => r.Decisions)
-            .FirstOrDefaultAsync(r => r.Id == id);
+            .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
         if (request == null)
             return ResponseModel<ApprovalRequestDetailsModel>.IsError(Error.EntityNotFound);
@@ -335,7 +335,7 @@ public class ApprovalService : IApprovalService
         return ResponseModel<ApprovalRequestDetailsModel>.IsSuccess(dto);
     }
 
-    public async Task<ResponseModel<TableResponse<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null, int pageIndex = 0, int pageSize = 20)
+    public async Task<ResponseModel<TableResponse<PendingApprovalModel>>> GetPending(ApprovalEntityType? entityType = null, int pageIndex = 0, int pageSize = 20, CancellationToken cancellationToken = default)
     {
         var query = _context.ApprovalRequests
             .AsNoTracking()
@@ -345,12 +345,12 @@ public class ApprovalService : IApprovalService
         if (entityType.HasValue)
             query = query.Where(r => r.EntityType == entityType.Value);
 
-        var totalRecords = await query.CountAsync();
+        var totalRecords = await query.CountAsync(cancellationToken);
         var requests = await query
             .OrderByDescending(r => r.CreatedOn)
             .Skip(pageIndex * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var dtos = _mapper.Map<List<PendingApprovalModel>>(requests);
 
@@ -362,13 +362,13 @@ public class ApprovalService : IApprovalService
             });
     }
 
-    public async Task<ResponseModel<List<ApprovalHistoryModel>>> GetHistory(Guid approvalRequestId)
+    public async Task<ResponseModel<List<ApprovalHistoryModel>>> GetHistory(Guid approvalRequestId, CancellationToken cancellationToken = default)
     {
         var logs = await _context.ApprovalAuditLogs
             .AsNoTracking()
             .Where(l => l.ApprovalRequestId == approvalRequestId)
             .OrderBy(l => l.PerformedAt)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var dtos = _mapper.Map<List<ApprovalHistoryModel>>(logs);
         return ResponseModel<List<ApprovalHistoryModel>>.IsSuccess(dtos);
@@ -380,7 +380,7 @@ public class ApprovalService : IApprovalService
         "RequestedByUserId", "Amount", "Currency", "CorrelationId"
     };
 
-    public async Task<ResponseModel<TableResponse<ApprovalRequestSSRModel>>> GetListSSR(string request)
+    public async Task<ResponseModel<TableResponse<ApprovalRequestSSRModel>>> GetListSSR(string request, CancellationToken cancellationToken = default)
     {
         DataTablesRequest<ApprovalRequestFilter>? tableRequest;
         try
@@ -424,12 +424,12 @@ public class ApprovalService : IApprovalService
         if (tableRequest.TableFilter?.Status.HasValue == true)
             query = query.Where(r => r.Status == tableRequest.TableFilter.Status.Value);
 
-        var count = await query.CountAsync();
+        var count = await query.CountAsync(cancellationToken);
         var items = await query
             .OrderBy($"{sortColumnName} {sortDirection}")
             .Skip(skip)
             .Take(take)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var result = _mapper.Map<List<ApprovalRequestSSRModel>>(items);
 
