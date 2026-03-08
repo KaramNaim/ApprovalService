@@ -195,6 +195,9 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                     b.Property<int>("EntityType")
                         .HasColumnType("int");
 
+                    b.Property<int?>("EscalationThresholdHours")
+                        .HasColumnType("int");
+
                     b.Property<bool?>("IsActive")
                         .HasColumnType("bit");
 
@@ -261,6 +264,9 @@ namespace ApprovalService.Infrastructure.Context.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<int>("EntityType")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EscalationCount")
                         .HasColumnType("int");
 
                     b.Property<bool?>("IsActive")

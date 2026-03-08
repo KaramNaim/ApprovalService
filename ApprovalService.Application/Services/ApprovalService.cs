@@ -577,6 +577,86 @@ public class ApprovalService : IApprovalService
         return ResponseModel<bool>.IsSuccess(true);
     }
 
+    public async Task<ResponseModel<BulkOperationResultModel>> BulkApprove(BulkApproveRequestModel model, CancellationToken cancellationToken = default)
+    {
+        var results = new List<BulkOperationItemResult>();
+
+        foreach (var requestId in model.ApprovalRequestIds)
+        {
+            var approveModel = new ApproveRequestModel
+            {
+                ApprovalRequestId = requestId,
+                DecidedByUserId = model.DecidedByUserId,
+                DecidedByRole = model.DecidedByRole,
+                Level = model.Level,
+                Reason = model.Reason,
+                IpAddress = model.IpAddress,
+                SessionId = model.SessionId,
+                UserRoles = model.UserRoles
+            };
+
+            var result = await Approve(approveModel, cancellationToken);
+
+            results.Add(new BulkOperationItemResult
+            {
+                ApprovalRequestId = requestId,
+                Success = result.Success,
+                Message = result.Message,
+                ErrorCode = result.ErrorCode
+            });
+        }
+
+        var bulkResult = new BulkOperationResultModel
+        {
+            TotalRequested = model.ApprovalRequestIds.Count,
+            Succeeded = results.Count(r => r.Success),
+            Failed = results.Count(r => !r.Success),
+            Results = results
+        };
+
+        return ResponseModel<BulkOperationResultModel>.IsSuccess(bulkResult);
+    }
+
+    public async Task<ResponseModel<BulkOperationResultModel>> BulkReject(BulkRejectRequestModel model, CancellationToken cancellationToken = default)
+    {
+        var results = new List<BulkOperationItemResult>();
+
+        foreach (var requestId in model.ApprovalRequestIds)
+        {
+            var rejectModel = new RejectRequestModel
+            {
+                ApprovalRequestId = requestId,
+                DecidedByUserId = model.DecidedByUserId,
+                DecidedByRole = model.DecidedByRole,
+                Level = model.Level,
+                Reason = model.Reason,
+                IpAddress = model.IpAddress,
+                SessionId = model.SessionId,
+                UserRoles = model.UserRoles
+            };
+
+            var result = await Reject(rejectModel, cancellationToken);
+
+            results.Add(new BulkOperationItemResult
+            {
+                ApprovalRequestId = requestId,
+                Success = result.Success,
+                Message = result.Message,
+                ErrorCode = result.ErrorCode
+            });
+        }
+
+        var bulkResult = new BulkOperationResultModel
+        {
+            TotalRequested = model.ApprovalRequestIds.Count,
+            Succeeded = results.Count(r => r.Success),
+            Failed = results.Count(r => !r.Success),
+            Results = results
+        };
+
+        return ResponseModel<BulkOperationResultModel>.IsSuccess(bulkResult);
+    }
+
     private static Dictionary<string, string>? DeserializeMetadata(string? metadata)
     {
         if (string.IsNullOrEmpty(metadata))

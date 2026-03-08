@@ -11,6 +11,7 @@ public class ApprovalPolicyDetailsModel
     public int MaxLevel { get; set; }
     public decimal? MinAmount { get; set; }
     public decimal? MaxAmount { get; set; }
+    public int? EscalationThresholdHours { get; set; }
     public bool? IsActive { get; set; }
     public DateTime? CreatedOn { get; set; }
     public List<RoutingRuleModel> RoutingRules { get; set; } = new();

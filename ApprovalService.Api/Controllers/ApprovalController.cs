@@ -132,6 +132,34 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
         return ToActionResult(result);
     }
 
+    [HttpPost]
+    [Route("[action]")]
+    [EnableRateLimiting("write")]
+    public async Task<IActionResult> BulkApprove(BulkApproveRequestModel model, CancellationToken cancellationToken)
+    {
+        model.DecidedByUserId = _currentUser.UserId!;
+        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
+        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+        model.SessionId = _currentUser.SessionId ?? string.Empty;
+        model.UserRoles = _currentUser.Roles.ToList();
+        var result = await _service.BulkApprove(model, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost]
+    [Route("[action]")]
+    [EnableRateLimiting("write")]
+    public async Task<IActionResult> BulkReject(BulkRejectRequestModel model, CancellationToken cancellationToken)
+    {
+        model.DecidedByUserId = _currentUser.UserId!;
+        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
+        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+        model.SessionId = _currentUser.SessionId ?? string.Empty;
+        model.UserRoles = _currentUser.Roles.ToList();
+        var result = await _service.BulkReject(model, cancellationToken);
+        return ToActionResult(result);
+    }
+
     private IActionResult ToActionResult<T>(ResponseModel<T> response)
     {
         if (response.Success)

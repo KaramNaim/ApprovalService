@@ -35,6 +35,7 @@ public class ApprovalExpiryBackgroundService : BackgroundService
             {
                 using var scope = _scopeFactory.CreateScope();
                 var expiryService = scope.ServiceProvider.GetRequiredService<IApprovalExpiryService>();
+                await expiryService.ProcessEscalationsAsync(stoppingToken);
                 await expiryService.ProcessExpiredRequestsAsync(stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

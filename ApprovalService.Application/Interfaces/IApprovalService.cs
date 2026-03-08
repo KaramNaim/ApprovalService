@@ -18,4 +18,6 @@ public interface IApprovalService
     Task<ResponseModel<List<CommentDetailsModel>>> GetComments(Guid approvalRequestId, CancellationToken cancellationToken = default);
     Task<ResponseModel<bool>> Delegate(DelegateRequestModel model, CancellationToken cancellationToken = default);
     Task<ResponseModel<bool>> Reassign(ReassignRequestModel model, CancellationToken cancellationToken = default);
+    Task<ResponseModel<BulkOperationResultModel>> BulkApprove(BulkApproveRequestModel model, CancellationToken cancellationToken = default);
+    Task<ResponseModel<BulkOperationResultModel>> BulkReject(BulkRejectRequestModel model, CancellationToken cancellationToken = default);
 }

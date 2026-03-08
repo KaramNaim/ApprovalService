@@ -88,6 +88,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.MaxLevel = model.MaxLevel;
         policy.MinAmount = model.MinAmount;
         policy.MaxAmount = model.MaxAmount;
+        policy.EscalationThresholdHours = model.EscalationThresholdHours;
         policy.ModifiedOn = DateTime.UtcNow;
         policy.ModifiedBy = Guid.TryParse(performedBy, out var modifiedByGuid) ? modifiedByGuid : null;
 
@@ -190,6 +191,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         MaxLevel = policy.MaxLevel,
         MinAmount = policy.MinAmount,
         MaxAmount = policy.MaxAmount,
+        EscalationThresholdHours = policy.EscalationThresholdHours,
         IsActive = policy.IsActive,
         RoutingRules = policy.RoutingRules.Select(r => new ApprovalRoutingRule
         {

@@ -21,6 +21,7 @@ public class ApprovalRequest : BaseEntity
     public string CorrelationId { get; set; }
     public string PolicyVersion { get; set; }
     public string Metadata { get; set; }
+    public int EscalationCount { get; set; }
     public DateTime? CompletedAt { get; set; }
     public byte[] RowVersion { get; set; }
 
