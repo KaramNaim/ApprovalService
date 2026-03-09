@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ApprovalService.Domain.Enums;
 using ApprovalService.Domain.Models;
-using Newtonsoft.Json;
+using System.Text.Json;
 
 namespace ApprovalService.Infrastructure.Context;
 
@@ -10,640 +10,382 @@ public static class SeedData
 {
     public static async Task InitializeAsync(AppDbContext context, ILogger logger)
     {
-        if (await context.ApprovalPolicies.AnyAsync())
+        try
         {
-            logger.LogInformation("Seed data already exists — skipping");
-            return;
+            var canConnect = await context.Database.CanConnectAsync();
+            if (!canConnect)
+            {
+                logger.LogError("Cannot connect to database — seeding skipped");
+                return;
+            }
+
+            var pendingMigrations = await context.Database.GetPendingMigrationsAsync();
+            if (pendingMigrations.Any())
+            {
+                logger.LogWarning("Database has {Count} pending migrations — seeding skipped", pendingMigrations.Count());
+                return;
+            }
+
+            logger.LogInformation("Database validated — connection OK, no pending migrations");
+
+            if (await context.ApprovalPolicies.AnyAsync())
+            {
+                logger.LogInformation("Seed data already exists — skipping");
+                return;
+            }
+
+            logger.LogInformation("Seeding development data...");
+
+            var now = DateTime.UtcNow;
+            var adminUser = "a1b2c3d4-0000-0000-0000-000000000001";
+
+            var policies = SeedPolicies(now, adminUser);
+            await context.ApprovalPolicies.AddRangeAsync(policies);
+
+            var routingRules = SeedRoutingRules(now, policies);
+            await context.ApprovalRoutingRules.AddRangeAsync(routingRules);
+
+            var requests = SeedRequests(now, policies);
+            await context.ApprovalRequests.AddRangeAsync(requests);
+
+            var decisions = SeedDecisions(now, requests);
+            await context.ApprovalDecisions.AddRangeAsync(decisions);
+
+            var auditLogs = SeedAuditLogs(now, requests);
+            await context.ApprovalAuditLogs.AddRangeAsync(auditLogs);
+
+            var policyAuditLogs = SeedPolicyAuditLogs(now, adminUser, policies);
+            await context.PolicyAuditLogs.AddRangeAsync(policyAuditLogs);
+
+            await context.SaveChangesAsync();
+
+            logger.LogInformation(
+                "Seed complete: {Policies} policies, {Rules} rules, {Requests} requests, {Decisions} decisions, {AuditLogs} audit logs, {PolicyLogs} policy logs",
+                policies.Count, routingRules.Count, requests.Count, decisions.Count, auditLogs.Count, policyAuditLogs.Count);
         }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Database validation failed during seed initialization");
+            throw;
+        }
+    }
 
-        logger.LogInformation("Seeding development data...");
+    // ── Stable GUIDs ──
 
-        // ── Stable GUIDs for referential integrity ──
-        // Users
-        var adminUser = "a1b2c3d4-0000-0000-0000-000000000001";
-        var financeManager1 = "a1b2c3d4-0000-0000-0000-000000000010";
-        var financeManager2 = "a1b2c3d4-0000-0000-0000-000000000011";
-        var financeDirector = "a1b2c3d4-0000-0000-0000-000000000020";
-        var treasuryOfficer = "a1b2c3d4-0000-0000-0000-000000000030";
-        var opsManager = "a1b2c3d4-0000-0000-0000-000000000040";
-        var opsLead = "a1b2c3d4-0000-0000-0000-000000000041";
-        var maker1 = "a1b2c3d4-0000-0000-0000-000000000100";
-        var maker2 = "a1b2c3d4-0000-0000-0000-000000000101";
-        var maker3 = "a1b2c3d4-0000-0000-0000-000000000102";
-
+    private static class Ids
+    {
         // Policies
-        var bulkPayoutPolicyId = Guid.Parse("10000000-0000-0000-0000-000000000001");
-        var walletAdjPolicyId = Guid.Parse("10000000-0000-0000-0000-000000000002");
-        var manualReversalPolicyId = Guid.Parse("10000000-0000-0000-0000-000000000003");
-        var floatAdjPolicyId = Guid.Parse("10000000-0000-0000-0000-000000000004");
-        var settlementPolicyId = Guid.Parse("10000000-0000-0000-0000-000000000005");
+        public static readonly Guid BulkPayoutPolicy = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        public static readonly Guid WalletAdjPolicy = Guid.Parse("10000000-0000-0000-0000-000000000002");
+        public static readonly Guid ManualReversalPolicy = Guid.Parse("10000000-0000-0000-0000-000000000003");
+        public static readonly Guid FloatAdjPolicy = Guid.Parse("10000000-0000-0000-0000-000000000004");
+        public static readonly Guid SettlementPolicy = Guid.Parse("10000000-0000-0000-0000-000000000005");
 
         // Requests
-        var req1Id = Guid.Parse("20000000-0000-0000-0000-000000000001");
-        var req2Id = Guid.Parse("20000000-0000-0000-0000-000000000002");
-        var req3Id = Guid.Parse("20000000-0000-0000-0000-000000000003");
-        var req4Id = Guid.Parse("20000000-0000-0000-0000-000000000004");
-        var req5Id = Guid.Parse("20000000-0000-0000-0000-000000000005");
-        var req6Id = Guid.Parse("20000000-0000-0000-0000-000000000006");
-        var req7Id = Guid.Parse("20000000-0000-0000-0000-000000000007");
-        var req8Id = Guid.Parse("20000000-0000-0000-0000-000000000008");
-        var req9Id = Guid.Parse("20000000-0000-0000-0000-000000000009");
-        var req10Id = Guid.Parse("20000000-0000-0000-0000-000000000010");
+        public static readonly Guid Req1 = Guid.Parse("20000000-0000-0000-0000-000000000001");
+        public static readonly Guid Req2 = Guid.Parse("20000000-0000-0000-0000-000000000002");
+        public static readonly Guid Req3 = Guid.Parse("20000000-0000-0000-0000-000000000003");
+        public static readonly Guid Req4 = Guid.Parse("20000000-0000-0000-0000-000000000004");
+        public static readonly Guid Req5 = Guid.Parse("20000000-0000-0000-0000-000000000005");
+        public static readonly Guid Req6 = Guid.Parse("20000000-0000-0000-0000-000000000006");
+        public static readonly Guid Req7 = Guid.Parse("20000000-0000-0000-0000-000000000007");
+        public static readonly Guid Req8 = Guid.Parse("20000000-0000-0000-0000-000000000008");
 
-        var now = DateTime.UtcNow;
+        // Users
+        public const string FinanceManager1 = "a1b2c3d4-0000-0000-0000-000000000010";
+        public const string FinanceManager2 = "a1b2c3d4-0000-0000-0000-000000000011";
+        public const string FinanceDirector = "a1b2c3d4-0000-0000-0000-000000000020";
+        public const string TreasuryOfficer = "a1b2c3d4-0000-0000-0000-000000000030";
+        public const string OpsManager = "a1b2c3d4-0000-0000-0000-000000000040";
+        public const string OpsLead = "a1b2c3d4-0000-0000-0000-000000000041";
+        public const string Maker1 = "a1b2c3d4-0000-0000-0000-000000000100";
+        public const string Maker2 = "a1b2c3d4-0000-0000-0000-000000000101";
+        public const string Maker3 = "a1b2c3d4-0000-0000-0000-000000000102";
+    }
 
-        // ═══════════════════════════════════════════
-        // 1. APPROVAL POLICIES (5 — one per entity type)
-        // ═══════════════════════════════════════════
+    // ── Policies ──
 
-        var policies = new List<ApprovalPolicy>
-        {
+    private static List<ApprovalPolicy> SeedPolicies(DateTime now, string adminUser)
+    {
+        var admin = Guid.Parse(adminUser);
+        return
+        [
             new()
             {
-                Id = bulkPayoutPolicyId,
-                EntityType = ApprovalEntityType.BulkPayout,
-                Mode = ApprovalMode.Hierarchy,
-                RequiredApprovals = 2,
-                MaxLevel = 2,
-                IsActive = true,
-                CreatedOn = now.AddDays(-30),
-                CreatedBy = Guid.Parse(adminUser)
+                Id = Ids.BulkPayoutPolicy, EntityType = ApprovalEntityType.BulkPayout,
+                Mode = ApprovalMode.Hierarchy, RequiredApprovals = 2, MaxLevel = 2,
+                EscalationThresholdHours = 24, IsActive = true,
+                CreatedOn = now.AddDays(-30), CreatedBy = admin
             },
             new()
             {
-                Id = walletAdjPolicyId,
-                EntityType = ApprovalEntityType.WalletAdjustment,
-                Mode = ApprovalMode.Single,
-                RequiredApprovals = 1,
-                MaxLevel = 1,
-                IsActive = true,
-                CreatedOn = now.AddDays(-28),
-                CreatedBy = Guid.Parse(adminUser)
+                Id = Ids.WalletAdjPolicy, EntityType = ApprovalEntityType.WalletAdjustment,
+                Mode = ApprovalMode.Single, RequiredApprovals = 1, MaxLevel = 1,
+                IsActive = true, CreatedOn = now.AddDays(-28), CreatedBy = admin
             },
             new()
             {
-                Id = manualReversalPolicyId,
-                EntityType = ApprovalEntityType.ManualReversal,
-                Mode = ApprovalMode.Multi,
-                RequiredApprovals = 2,
-                MaxLevel = 1,
-                IsActive = true,
-                CreatedOn = now.AddDays(-25),
-                CreatedBy = Guid.Parse(adminUser)
+                Id = Ids.ManualReversalPolicy, EntityType = ApprovalEntityType.ManualReversal,
+                Mode = ApprovalMode.Multi, RequiredApprovals = 2, MaxLevel = 1,
+                IsActive = true, CreatedOn = now.AddDays(-25), CreatedBy = admin
             },
             new()
             {
-                Id = floatAdjPolicyId,
-                EntityType = ApprovalEntityType.FloatAdjustment,
-                Mode = ApprovalMode.Single,
-                RequiredApprovals = 1,
-                MaxLevel = 1,
-                IsActive = true,
-                CreatedOn = now.AddDays(-20),
-                CreatedBy = Guid.Parse(adminUser)
+                Id = Ids.FloatAdjPolicy, EntityType = ApprovalEntityType.FloatAdjustment,
+                Mode = ApprovalMode.Single, RequiredApprovals = 1, MaxLevel = 1,
+                IsActive = true, CreatedOn = now.AddDays(-20), CreatedBy = admin
             },
             new()
             {
-                Id = settlementPolicyId,
-                EntityType = ApprovalEntityType.SettlementOverride,
-                Mode = ApprovalMode.Hierarchy,
-                RequiredApprovals = 3,
-                MaxLevel = 3,
-                IsActive = true,
-                CreatedOn = now.AddDays(-15),
-                CreatedBy = Guid.Parse(adminUser)
+                Id = Ids.SettlementPolicy, EntityType = ApprovalEntityType.SettlementOverride,
+                Mode = ApprovalMode.Hierarchy, RequiredApprovals = 3, MaxLevel = 3,
+                EscalationThresholdHours = 12, IsActive = true,
+                CreatedOn = now.AddDays(-15), CreatedBy = admin
             }
-        };
+        ];
+    }
 
-        await context.ApprovalPolicies.AddRangeAsync(policies);
+    // ── Routing Rules ──
 
-        // ═══════════════════════════════════════════
-        // 2. ROUTING RULES
-        // ═══════════════════════════════════════════
+    private static List<ApprovalRoutingRule> SeedRoutingRules(DateTime now, List<ApprovalPolicy> policies)
+    {
+        var bp = Ids.BulkPayoutPolicy;
+        var wa = Ids.WalletAdjPolicy;
+        var mr = Ids.ManualReversalPolicy;
+        var fa = Ids.FloatAdjPolicy;
+        var so = Ids.SettlementPolicy;
 
-        var routingRules = new List<ApprovalRoutingRule>
+        return
+        [
+            // BulkPayout: L1=finance-manager, L2=finance-director
+            Rule(bp, 1, "finance-manager", now.AddDays(-30)),
+            Rule(bp, 2, "finance-director", now.AddDays(-30)),
+
+            // WalletAdjustment: L1=ops-manager or ops-lead
+            Rule(wa, 1, "ops-manager", now.AddDays(-28)),
+            Rule(wa, 1, "ops-lead", now.AddDays(-28)),
+
+            // ManualReversal: L1=finance-manager or treasury-officer (needs 2)
+            Rule(mr, 1, "finance-manager", now.AddDays(-25)),
+            Rule(mr, 1, "treasury-officer", now.AddDays(-25)),
+
+            // FloatAdjustment: L1=treasury-officer
+            Rule(fa, 1, "treasury-officer", now.AddDays(-20)),
+
+            // SettlementOverride: L1=ops-lead, L2=finance-manager, L3=compliance-officer
+            Rule(so, 1, "ops-lead", now.AddDays(-15)),
+            Rule(so, 2, "finance-manager", now.AddDays(-15)),
+            Rule(so, 3, "compliance-officer", now.AddDays(-15))
+        ];
+    }
+
+    private static ApprovalRoutingRule Rule(Guid policyId, int level, string role, DateTime createdOn) => new()
+    {
+        Id = Guid.NewGuid(), ApprovalPolicyId = policyId,
+        ApprovalLevel = level, AllowedRole = role,
+        CreatedOn = createdOn, IsActive = true
+    };
+
+    // ── Requests ──
+
+    private static List<ApprovalRequest> SeedRequests(DateTime now, List<ApprovalPolicy> policies)
+    {
+        return
+        [
+            // Pending — BulkPayout hierarchy, awaiting L1
+            Request(Ids.Req1, ApprovalEntityType.BulkPayout, "BP-2026-0451",
+                Ids.Maker1, "finance-analyst", ApprovalStatus.Pending, ApprovalMode.Hierarchy,
+                requiredApprovals: 2, currentLevel: 0, amount: 125_000m, currency: "USD",
+                correlationId: "corr-bp-0451", policyId: Ids.BulkPayoutPolicy,
+                metadata: new { batchId = "BATCH-2026-0451", recipientCount = "342", paymentMethod = "ACH" },
+                createdOn: now.AddHours(-6)),
+
+            // Pending — WalletAdjustment single
+            Request(Ids.Req2, ApprovalEntityType.WalletAdjustment, "WA-2026-1102",
+                Ids.Maker2, "support-agent", ApprovalStatus.Pending, ApprovalMode.Single,
+                requiredApprovals: 1, currentLevel: 0, amount: 500m, currency: "EUR",
+                correlationId: "corr-wa-1102", policyId: Ids.WalletAdjPolicy,
+                metadata: new { walletId = "W-9923-EU", reason = "Customer goodwill credit", ticketId = "SUP-44821" },
+                createdOn: now.AddHours(-3)),
+
+            // PartiallyApproved — ManualReversal multi (1 of 2 done)
+            Request(Ids.Req3, ApprovalEntityType.ManualReversal, "MR-2026-0033",
+                Ids.Maker1, "finance-analyst", ApprovalStatus.PartiallyApproved, ApprovalMode.Multi,
+                requiredApprovals: 2, currentLevel: 0, amount: 8_200.50m, currency: "USD",
+                correlationId: "corr-mr-0033", policyId: Ids.ManualReversalPolicy,
+                metadata: new { originalTxnId = "TXN-2026-887431", reversalReason = "Duplicate settlement" },
+                createdOn: now.AddDays(-1)),
+
+            // PartiallyApproved — SettlementOverride hierarchy (L1 done, awaiting L2)
+            Request(Ids.Req4, ApprovalEntityType.SettlementOverride, "SO-2026-0012",
+                Ids.Maker2, "settlement-analyst", ApprovalStatus.PartiallyApproved, ApprovalMode.Hierarchy,
+                requiredApprovals: 3, currentLevel: 1, amount: 430_000m, currency: "USD",
+                correlationId: "corr-so-0012", policyId: Ids.SettlementPolicy,
+                metadata: new { settlementId = "STL-2026-03-06-001", overrideReason = "FX rate correction" },
+                createdOn: now.AddDays(-2)),
+
+            // Approved — BulkPayout hierarchy (L1+L2 complete)
+            Request(Ids.Req5, ApprovalEntityType.BulkPayout, "BP-2026-0398",
+                Ids.Maker3, "finance-analyst", ApprovalStatus.Approved, ApprovalMode.Hierarchy,
+                requiredApprovals: 2, currentLevel: 2, amount: 67_000m, currency: "USD",
+                correlationId: "corr-bp-0398", policyId: Ids.BulkPayoutPolicy,
+                metadata: new { batchId = "BATCH-2026-0398", recipientCount = "128", paymentMethod = "Wire" },
+                createdOn: now.AddDays(-4), completedAt: now.AddDays(-3).AddHours(4)),
+
+            // Approved — WalletAdjustment single
+            Request(Ids.Req6, ApprovalEntityType.WalletAdjustment, "WA-2026-1055",
+                Ids.Maker1, "support-agent", ApprovalStatus.Approved, ApprovalMode.Single,
+                requiredApprovals: 1, currentLevel: 0, amount: 150m, currency: "EUR",
+                correlationId: "corr-wa-1055", policyId: Ids.WalletAdjPolicy,
+                metadata: new { walletId = "W-8811-EU", reason = "Refund for failed top-up", ticketId = "SUP-44102" },
+                createdOn: now.AddDays(-5), completedAt: now.AddDays(-5).AddHours(2)),
+
+            // Rejected — ManualReversal
+            Request(Ids.Req7, ApprovalEntityType.ManualReversal, "MR-2026-0028",
+                Ids.Maker2, "finance-analyst", ApprovalStatus.Rejected, ApprovalMode.Multi,
+                requiredApprovals: 2, currentLevel: 0, amount: 15_400m, currency: "USD",
+                correlationId: "corr-mr-0028", policyId: Ids.ManualReversalPolicy,
+                metadata: new { originalTxnId = "TXN-2026-776210", reversalReason = "Customer dispute" },
+                createdOn: now.AddDays(-7), completedAt: now.AddDays(-6).AddHours(3)),
+
+            // Expired — BulkPayout
+            Request(Ids.Req8, ApprovalEntityType.BulkPayout, "BP-2026-0310",
+                Ids.Maker3, "finance-analyst", ApprovalStatus.Expired, ApprovalMode.Hierarchy,
+                requiredApprovals: 2, currentLevel: 0, amount: 220_000m, currency: "USD",
+                correlationId: "corr-bp-0310", policyId: Ids.BulkPayoutPolicy,
+                metadata: new { batchId = "BATCH-2026-0310", recipientCount = "567", paymentMethod = "ACH" },
+                createdOn: now.AddDays(-10), completedAt: now.AddDays(-8))
+        ];
+    }
+
+    private static ApprovalRequest Request(
+        Guid id, ApprovalEntityType entityType, string entityId,
+        string requestedBy, string role, ApprovalStatus status, ApprovalMode mode,
+        int requiredApprovals, int currentLevel, decimal amount, string currency,
+        string correlationId, Guid policyId, object metadata,
+        DateTime createdOn, DateTime? completedAt = null) => new()
+    {
+        Id = id, EntityType = entityType, EntityId = entityId,
+        RequestedByUserId = requestedBy, RequestedByRole = role,
+        RequestedByIpAddress = "10.0.1.50", RequestedBySessionId = $"sess-{id.ToString()[..8]}",
+        Status = status, Mode = mode, RequiredApprovals = requiredApprovals,
+        CurrentLevel = currentLevel, Amount = amount, Currency = currency,
+        CorrelationId = correlationId, PolicyVersion = policyId.ToString(),
+        Metadata = JsonSerializer.Serialize(metadata),
+        CreatedOn = createdOn, CompletedAt = completedAt, IsActive = true
+    };
+
+    // ── Decisions ──
+
+    private static List<ApprovalDecision> SeedDecisions(DateTime now, List<ApprovalRequest> requests)
+    {
+        return
+        [
+            // Req3 — ManualReversal partially approved (1 of 2)
+            Decision(Ids.Req3, Ids.FinanceManager1, "finance-manager", DecisionType.Approved, 1,
+                "Verified duplicate settlement — reversal justified", now.AddDays(-1).AddHours(2)),
+
+            // Req4 — SettlementOverride L1 approved
+            Decision(Ids.Req4, Ids.OpsLead, "ops-lead", DecisionType.Approved, 1,
+                "FX rate discrepancy confirmed", now.AddDays(-2).AddHours(3)),
+
+            // Req5 — BulkPayout fully approved (L1 + L2)
+            Decision(Ids.Req5, Ids.FinanceManager2, "finance-manager", DecisionType.Approved, 1,
+                "Batch validated — amounts match payroll file", now.AddDays(-3).AddHours(1)),
+            Decision(Ids.Req5, Ids.FinanceDirector, "finance-director", DecisionType.Approved, 2,
+                "Final approval — within budget allocation", now.AddDays(-3).AddHours(4)),
+
+            // Req6 — WalletAdjustment approved
+            Decision(Ids.Req6, Ids.OpsManager, "ops-manager", DecisionType.Approved, 1,
+                "Refund confirmed — failed top-up verified", now.AddDays(-5).AddHours(2)),
+
+            // Req7 — ManualReversal rejected
+            Decision(Ids.Req7, Ids.TreasuryOfficer, "treasury-officer", DecisionType.Rejected, 1,
+                "Insufficient evidence — chargeback process should be used", now.AddDays(-6).AddHours(3))
+        ];
+    }
+
+    private static ApprovalDecision Decision(
+        Guid requestId, string userId, string role, DecisionType decision,
+        int level, string reason, DateTime timestamp) => new()
+    {
+        Id = Guid.NewGuid(), ApprovalRequestId = requestId,
+        DecidedByUserId = userId, DecidedByRole = role,
+        Decision = decision, Level = level, Reason = reason,
+        IpAddress = "10.0.4.10", SessionId = $"sess-dec-{Guid.NewGuid().ToString()[..8]}",
+        Timestamp = timestamp
+    };
+
+    // ── Audit Logs ──
+
+    private static List<ApprovalAuditLog> SeedAuditLogs(DateTime now, List<ApprovalRequest> requests)
+    {
+        var logs = new List<ApprovalAuditLog>();
+
+        // Every request has a Submitted log
+        foreach (var req in requests)
         {
-            // BulkPayout (Hierarchy: L1=finance-manager, L2=finance-director)
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = bulkPayoutPolicyId, ApprovalLevel = 1, AllowedRole = "finance-manager", CreatedOn = now.AddDays(-30), IsActive = true },
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = bulkPayoutPolicyId, ApprovalLevel = 2, AllowedRole = "finance-director", CreatedOn = now.AddDays(-30), IsActive = true },
+            logs.Add(AuditLog(req.Id, "Submitted", req.RequestedByUserId, req.CreatedOn!.Value,
+                "", "Pending", $"Request submitted for {req.EntityType}/{req.EntityId}", req.CorrelationId));
+        }
 
-            // WalletAdjustment (Single: L1=ops-manager or ops-lead)
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = walletAdjPolicyId, ApprovalLevel = 1, AllowedRole = "ops-manager", CreatedOn = now.AddDays(-28), IsActive = true },
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = walletAdjPolicyId, ApprovalLevel = 1, AllowedRole = "ops-lead", CreatedOn = now.AddDays(-28), IsActive = true },
+        // Req3 — partially approved
+        logs.Add(AuditLog(Ids.Req3, "Approved", Ids.FinanceManager1, now.AddDays(-1).AddHours(2),
+            "Pending", "PartiallyApproved", "Verified duplicate settlement", "corr-mr-0033"));
 
-            // ManualReversal (Multi: L1=finance-manager or treasury-officer, needs 2 approvals)
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = manualReversalPolicyId, ApprovalLevel = 1, AllowedRole = "finance-manager", CreatedOn = now.AddDays(-25), IsActive = true },
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = manualReversalPolicyId, ApprovalLevel = 1, AllowedRole = "treasury-officer", CreatedOn = now.AddDays(-25), IsActive = true },
+        // Req4 — partially approved at L1
+        logs.Add(AuditLog(Ids.Req4, "Approved", Ids.OpsLead, now.AddDays(-2).AddHours(3),
+            "Pending", "PartiallyApproved", "FX rate discrepancy confirmed", "corr-so-0012"));
 
-            // FloatAdjustment (Single: L1=treasury-officer)
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = floatAdjPolicyId, ApprovalLevel = 1, AllowedRole = "treasury-officer", CreatedOn = now.AddDays(-20), IsActive = true },
+        // Req5 — L1 approved then L2 approved
+        logs.Add(AuditLog(Ids.Req5, "Approved", Ids.FinanceManager2, now.AddDays(-3).AddHours(1),
+            "Pending", "PartiallyApproved", "Batch validated", "corr-bp-0398"));
+        logs.Add(AuditLog(Ids.Req5, "Approved", Ids.FinanceDirector, now.AddDays(-3).AddHours(4),
+            "PartiallyApproved", "Approved", "Final approval", "corr-bp-0398"));
 
-            // SettlementOverride (Hierarchy: L1=ops-lead, L2=finance-manager, L3=compliance-officer)
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = settlementPolicyId, ApprovalLevel = 1, AllowedRole = "ops-lead", CreatedOn = now.AddDays(-15), IsActive = true },
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = settlementPolicyId, ApprovalLevel = 2, AllowedRole = "finance-manager", CreatedOn = now.AddDays(-15), IsActive = true },
-            new() { Id = Guid.NewGuid(), ApprovalPolicyId = settlementPolicyId, ApprovalLevel = 3, AllowedRole = "compliance-officer", CreatedOn = now.AddDays(-15), IsActive = true }
-        };
+        // Req6 — approved
+        logs.Add(AuditLog(Ids.Req6, "Approved", Ids.OpsManager, now.AddDays(-5).AddHours(2),
+            "Pending", "Approved", "Refund confirmed", "corr-wa-1055"));
 
-        await context.ApprovalRoutingRules.AddRangeAsync(routingRules);
+        // Req7 — rejected
+        logs.Add(AuditLog(Ids.Req7, "Rejected", Ids.TreasuryOfficer, now.AddDays(-6).AddHours(3),
+            "Pending", "Rejected", "Insufficient evidence", "corr-mr-0028"));
 
-        // ═══════════════════════════════════════════
-        // 3. APPROVAL REQUESTS (10 — mixed statuses)
-        // ═══════════════════════════════════════════
+        // Req8 — expired
+        logs.Add(AuditLog(Ids.Req8, "Expired", "System", now.AddDays(-8),
+            "Pending", "Expired", "Request expired after 48h timeout", "corr-bp-0310"));
 
-        var requests = new List<ApprovalRequest>
+        return logs;
+    }
+
+    private static ApprovalAuditLog AuditLog(
+        Guid requestId, string action, string performedBy, DateTime performedAt,
+        string previousStatus, string newStatus, string details, string correlationId) => new()
+    {
+        Id = Guid.NewGuid(), ApprovalRequestId = requestId,
+        Action = action, PerformedBy = performedBy, PerformedAt = performedAt,
+        PreviousStatus = previousStatus, NewStatus = newStatus,
+        Details = details, IpAddress = "10.0.1.50", CorrelationId = correlationId
+    };
+
+    // ── Policy Audit Logs ──
+
+    private static List<PolicyAuditLog> SeedPolicyAuditLogs(DateTime now, string adminUser, List<ApprovalPolicy> policies)
+    {
+        return policies.Select(p => new PolicyAuditLog
         {
-            // ── Pending requests (awaiting first approval) ──
-            new()
+            Id = Guid.NewGuid(), PolicyId = p.Id,
+            Action = "Created", PerformedBy = adminUser, PerformedAt = p.CreatedOn!.Value,
+            PreviousValues = "",
+            NewValues = JsonSerializer.Serialize(new
             {
-                Id = req1Id,
-                EntityType = ApprovalEntityType.BulkPayout,
-                EntityId = "BP-2026-0451",
-                RequestedByUserId = maker1,
-                RequestedByRole = "finance-analyst",
-                RequestedByIpAddress = "10.0.1.50",
-                RequestedBySessionId = "sess-ab01",
-                Status = ApprovalStatus.Pending,
-                Mode = ApprovalMode.Hierarchy,
-                RequiredApprovals = 2,
-                CurrentLevel = 0,
-                Amount = 125000.00m,
-                Currency = "USD",
-                CorrelationId = "corr-bp-0451",
-                PolicyVersion = bulkPayoutPolicyId.ToString(),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["batchId"] = "BATCH-2026-0451",
-                    ["recipientCount"] = "342",
-                    ["paymentMethod"] = "ACH",
-                    ["region"] = "US-East"
-                }),
-                CreatedOn = now.AddHours(-6),
-                IsActive = true
-            },
-            new()
-            {
-                Id = req2Id,
-                EntityType = ApprovalEntityType.WalletAdjustment,
-                EntityId = "WA-2026-1102",
-                RequestedByUserId = maker2,
-                RequestedByRole = "support-agent",
-                RequestedByIpAddress = "10.0.2.15",
-                RequestedBySessionId = "sess-cd02",
-                Status = ApprovalStatus.Pending,
-                Mode = ApprovalMode.Single,
-                RequiredApprovals = 1,
-                CurrentLevel = 0,
-                Amount = 500.00m,
-                Currency = "EUR",
-                CorrelationId = "corr-wa-1102",
-                PolicyVersion = walletAdjPolicyId.ToString(),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["walletId"] = "W-9923-EU",
-                    ["reason"] = "Customer goodwill credit — service outage 2026-03-05",
-                    ["ticketId"] = "SUP-44821"
-                }),
-                CreatedOn = now.AddHours(-3),
-                IsActive = true
-            },
-            new()
-            {
-                Id = req3Id,
-                EntityType = ApprovalEntityType.FloatAdjustment,
-                EntityId = "FA-2026-0087",
-                RequestedByUserId = maker3,
-                RequestedByRole = "treasury-analyst",
-                RequestedByIpAddress = "10.0.3.22",
-                RequestedBySessionId = "sess-ef03",
-                Status = ApprovalStatus.Pending,
-                Mode = ApprovalMode.Single,
-                RequiredApprovals = 1,
-                CurrentLevel = 0,
-                Amount = 75000.00m,
-                Currency = "GBP",
-                CorrelationId = "corr-fa-0087",
-                PolicyVersion = floatAdjPolicyId.ToString(),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["poolId"] = "FLOAT-GBP-01",
-                    ["adjustmentType"] = "TopUp",
-                    ["fundingSource"] = "Treasury Reserve"
-                }),
-                CreatedOn = now.AddHours(-1),
-                IsActive = true
-            },
-
-            // ── Partially approved (in-progress multi/hierarchy) ──
-            new()
-            {
-                Id = req4Id,
-                EntityType = ApprovalEntityType.ManualReversal,
-                EntityId = "MR-2026-0033",
-                RequestedByUserId = maker1,
-                RequestedByRole = "finance-analyst",
-                RequestedByIpAddress = "10.0.1.50",
-                RequestedBySessionId = "sess-gh04",
-                Status = ApprovalStatus.PartiallyApproved,
-                Mode = ApprovalMode.Multi,
-                RequiredApprovals = 2,
-                CurrentLevel = 0,
-                Amount = 8200.50m,
-                Currency = "USD",
-                CorrelationId = "corr-mr-0033",
-                PolicyVersion = manualReversalPolicyId.ToString(),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["originalTxnId"] = "TXN-2026-887431",
-                    ["reversalReason"] = "Duplicate settlement — merchant MERCH-4401",
-                    ["merchantId"] = "MERCH-4401"
-                }),
-                CreatedOn = now.AddDays(-1),
-                IsActive = true
-            },
-            new()
-            {
-                Id = req5Id,
-                EntityType = ApprovalEntityType.SettlementOverride,
-                EntityId = "SO-2026-0012",
-                RequestedByUserId = maker2,
-                RequestedByRole = "settlement-analyst",
-                RequestedByIpAddress = "10.0.2.15",
-                RequestedBySessionId = "sess-ij05",
-                Status = ApprovalStatus.PartiallyApproved,
-                Mode = ApprovalMode.Hierarchy,
-                RequiredApprovals = 3,
-                CurrentLevel = 1,
-                Amount = 430000.00m,
-                Currency = "USD",
-                CorrelationId = "corr-so-0012",
-                PolicyVersion = settlementPolicyId.ToString(),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["settlementId"] = "STL-2026-03-06-001",
-                    ["overrideReason"] = "FX rate correction — GBP/USD settlement batch",
-                    ["originalAmount"] = "428500.00",
-                    ["correctedAmount"] = "430000.00"
-                }),
-                CreatedOn = now.AddDays(-2),
-                IsActive = true
-            },
-
-            // ── Approved (completed successfully) ──
-            new()
-            {
-                Id = req6Id,
-                EntityType = ApprovalEntityType.BulkPayout,
-                EntityId = "BP-2026-0398",
-                RequestedByUserId = maker3,
-                RequestedByRole = "finance-analyst",
-                RequestedByIpAddress = "10.0.3.22",
-                RequestedBySessionId = "sess-kl06",
-                Status = ApprovalStatus.Approved,
-                Mode = ApprovalMode.Hierarchy,
-                RequiredApprovals = 2,
-                CurrentLevel = 2,
-                Amount = 67000.00m,
-                Currency = "USD",
-                CorrelationId = "corr-bp-0398",
-                PolicyVersion = bulkPayoutPolicyId.ToString(),
-                CompletedAt = now.AddDays(-3).AddHours(4),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["batchId"] = "BATCH-2026-0398",
-                    ["recipientCount"] = "128",
-                    ["paymentMethod"] = "Wire"
-                }),
-                CreatedOn = now.AddDays(-4),
-                IsActive = true
-            },
-            new()
-            {
-                Id = req7Id,
-                EntityType = ApprovalEntityType.WalletAdjustment,
-                EntityId = "WA-2026-1055",
-                RequestedByUserId = maker1,
-                RequestedByRole = "support-agent",
-                RequestedByIpAddress = "10.0.1.50",
-                RequestedBySessionId = "sess-mn07",
-                Status = ApprovalStatus.Approved,
-                Mode = ApprovalMode.Single,
-                RequiredApprovals = 1,
-                CurrentLevel = 0,
-                Amount = 150.00m,
-                Currency = "EUR",
-                CorrelationId = "corr-wa-1055",
-                PolicyVersion = walletAdjPolicyId.ToString(),
-                CompletedAt = now.AddDays(-5).AddHours(2),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["walletId"] = "W-8811-EU",
-                    ["reason"] = "Refund for failed top-up",
-                    ["ticketId"] = "SUP-44102"
-                }),
-                CreatedOn = now.AddDays(-5),
-                IsActive = true
-            },
-
-            // ── Rejected ──
-            new()
-            {
-                Id = req8Id,
-                EntityType = ApprovalEntityType.ManualReversal,
-                EntityId = "MR-2026-0028",
-                RequestedByUserId = maker2,
-                RequestedByRole = "finance-analyst",
-                RequestedByIpAddress = "10.0.2.15",
-                RequestedBySessionId = "sess-op08",
-                Status = ApprovalStatus.Rejected,
-                Mode = ApprovalMode.Multi,
-                RequiredApprovals = 2,
-                CurrentLevel = 0,
-                Amount = 15400.00m,
-                Currency = "USD",
-                CorrelationId = "corr-mr-0028",
-                PolicyVersion = manualReversalPolicyId.ToString(),
-                CompletedAt = now.AddDays(-6).AddHours(3),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["originalTxnId"] = "TXN-2026-776210",
-                    ["reversalReason"] = "Customer dispute — unauthorized charge claim"
-                }),
-                CreatedOn = now.AddDays(-7),
-                IsActive = true
-            },
-
-            // ── Expired ──
-            new()
-            {
-                Id = req9Id,
-                EntityType = ApprovalEntityType.BulkPayout,
-                EntityId = "BP-2026-0310",
-                RequestedByUserId = maker3,
-                RequestedByRole = "finance-analyst",
-                RequestedByIpAddress = "10.0.3.22",
-                RequestedBySessionId = "sess-qr09",
-                Status = ApprovalStatus.Expired,
-                Mode = ApprovalMode.Hierarchy,
-                RequiredApprovals = 2,
-                CurrentLevel = 0,
-                Amount = 220000.00m,
-                Currency = "USD",
-                CorrelationId = "corr-bp-0310",
-                PolicyVersion = bulkPayoutPolicyId.ToString(),
-                CompletedAt = now.AddDays(-8),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["batchId"] = "BATCH-2026-0310",
-                    ["recipientCount"] = "567",
-                    ["paymentMethod"] = "ACH"
-                }),
-                CreatedOn = now.AddDays(-10),
-                IsActive = true
-            },
-
-            // ── Another pending (SettlementOverride) ──
-            new()
-            {
-                Id = req10Id,
-                EntityType = ApprovalEntityType.SettlementOverride,
-                EntityId = "SO-2026-0015",
-                RequestedByUserId = maker1,
-                RequestedByRole = "settlement-analyst",
-                RequestedByIpAddress = "10.0.1.50",
-                RequestedBySessionId = "sess-st10",
-                Status = ApprovalStatus.Pending,
-                Mode = ApprovalMode.Hierarchy,
-                RequiredApprovals = 3,
-                CurrentLevel = 0,
-                Amount = 185000.00m,
-                Currency = "GBP",
-                CorrelationId = "corr-so-0015",
-                PolicyVersion = settlementPolicyId.ToString(),
-                Metadata = JsonConvert.SerializeObject(new Dictionary<string, string>
-                {
-                    ["settlementId"] = "STL-2026-03-07-003",
-                    ["overrideReason"] = "Late settlement file — partner bank HSBC",
-                    ["originalDueDate"] = "2026-03-07",
-                    ["revisedDueDate"] = "2026-03-08"
-                }),
-                CreatedOn = now.AddMinutes(-30),
-                IsActive = true
-            }
-        };
-
-        await context.ApprovalRequests.AddRangeAsync(requests);
-        await context.SaveChangesAsync();
-
-        // ═══════════════════════════════════════════
-        // 4. APPROVAL DECISIONS
-        // ═══════════════════════════════════════════
-
-        var decisions = new List<ApprovalDecision>
-        {
-            // req4 (ManualReversal, Multi, PartiallyApproved) — 1 of 2 approvals done
-            new()
-            {
-                Id = Guid.NewGuid(),
-                ApprovalRequestId = req4Id,
-                DecidedByUserId = financeManager1,
-                DecidedByRole = "finance-manager",
-                Decision = DecisionType.Approved,
-                Level = 1,
-                Reason = "Verified duplicate settlement — reversal justified",
-                IpAddress = "10.0.4.10",
-                SessionId = "sess-dec-01",
-                Timestamp = now.AddDays(-1).AddHours(2)
-            },
-
-            // req5 (SettlementOverride, Hierarchy, PartiallyApproved at L1) — L1 done
-            new()
-            {
-                Id = Guid.NewGuid(),
-                ApprovalRequestId = req5Id,
-                DecidedByUserId = opsLead,
-                DecidedByRole = "ops-lead",
-                Decision = DecisionType.Approved,
-                Level = 1,
-                Reason = "FX rate discrepancy confirmed — correction needed",
-                IpAddress = "10.0.5.20",
-                SessionId = "sess-dec-02",
-                Timestamp = now.AddDays(-2).AddHours(3)
-            },
-
-            // req6 (BulkPayout, Hierarchy, Approved) — L1 + L2 done
-            new()
-            {
-                Id = Guid.NewGuid(),
-                ApprovalRequestId = req6Id,
-                DecidedByUserId = financeManager2,
-                DecidedByRole = "finance-manager",
-                Decision = DecisionType.Approved,
-                Level = 1,
-                Reason = "Batch validated — amounts match payroll file",
-                IpAddress = "10.0.4.11",
-                SessionId = "sess-dec-03",
-                Timestamp = now.AddDays(-3).AddHours(1)
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                ApprovalRequestId = req6Id,
-                DecidedByUserId = financeDirector,
-                DecidedByRole = "finance-director",
-                Decision = DecisionType.Approved,
-                Level = 2,
-                Reason = "Final approval — within budget allocation",
-                IpAddress = "10.0.4.20",
-                SessionId = "sess-dec-04",
-                Timestamp = now.AddDays(-3).AddHours(4)
-            },
-
-            // req7 (WalletAdjustment, Single, Approved) — 1 approval
-            new()
-            {
-                Id = Guid.NewGuid(),
-                ApprovalRequestId = req7Id,
-                DecidedByUserId = opsManager,
-                DecidedByRole = "ops-manager",
-                Decision = DecisionType.Approved,
-                Level = 1,
-                Reason = "Refund confirmed — failed top-up verified in payment logs",
-                IpAddress = "10.0.5.40",
-                SessionId = "sess-dec-05",
-                Timestamp = now.AddDays(-5).AddHours(2)
-            },
-
-            // req8 (ManualReversal, Multi, Rejected) — rejected by first reviewer
-            new()
-            {
-                Id = Guid.NewGuid(),
-                ApprovalRequestId = req8Id,
-                DecidedByUserId = treasuryOfficer,
-                DecidedByRole = "treasury-officer",
-                Decision = DecisionType.Rejected,
-                Level = 1,
-                Reason = "Insufficient evidence for unauthorized charge claim — chargeback process should be used instead",
-                IpAddress = "10.0.6.30",
-                SessionId = "sess-dec-06",
-                Timestamp = now.AddDays(-6).AddHours(3)
-            }
-        };
-
-        await context.ApprovalDecisions.AddRangeAsync(decisions);
-
-        // ═══════════════════════════════════════════
-        // 5. APPROVAL AUDIT LOGS
-        // ═══════════════════════════════════════════
-
-        var auditLogs = new List<ApprovalAuditLog>
-        {
-            // req1 — Submitted
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req1Id, Action = "Submitted", PerformedBy = maker1, PerformedAt = now.AddHours(-6), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for BulkPayout/BP-2026-0451", IpAddress = "10.0.1.50", CorrelationId = "corr-bp-0451" },
-
-            // req2 — Submitted
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req2Id, Action = "Submitted", PerformedBy = maker2, PerformedAt = now.AddHours(-3), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for WalletAdjustment/WA-2026-1102", IpAddress = "10.0.2.15", CorrelationId = "corr-wa-1102" },
-
-            // req3 — Submitted
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req3Id, Action = "Submitted", PerformedBy = maker3, PerformedAt = now.AddHours(-1), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for FloatAdjustment/FA-2026-0087", IpAddress = "10.0.3.22", CorrelationId = "corr-fa-0087" },
-
-            // req4 — Submitted + Approved (partially)
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req4Id, Action = "Submitted", PerformedBy = maker1, PerformedAt = now.AddDays(-1), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for ManualReversal/MR-2026-0033", IpAddress = "10.0.1.50", CorrelationId = "corr-mr-0033" },
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req4Id, Action = "Approved", PerformedBy = financeManager1, PerformedAt = now.AddDays(-1).AddHours(2), PreviousStatus = "Pending", NewStatus = "PartiallyApproved", Details = "Verified duplicate settlement — reversal justified", IpAddress = "10.0.4.10", CorrelationId = "corr-mr-0033" },
-
-            // req5 — Submitted + Approved L1 (partially)
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req5Id, Action = "Submitted", PerformedBy = maker2, PerformedAt = now.AddDays(-2), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for SettlementOverride/SO-2026-0012", IpAddress = "10.0.2.15", CorrelationId = "corr-so-0012" },
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req5Id, Action = "Approved", PerformedBy = opsLead, PerformedAt = now.AddDays(-2).AddHours(3), PreviousStatus = "Pending", NewStatus = "PartiallyApproved", Details = "FX rate discrepancy confirmed — correction needed", IpAddress = "10.0.5.20", CorrelationId = "corr-so-0012" },
-
-            // req6 — Full lifecycle: Submitted → L1 Approved → L2 Approved
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req6Id, Action = "Submitted", PerformedBy = maker3, PerformedAt = now.AddDays(-4), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for BulkPayout/BP-2026-0398", IpAddress = "10.0.3.22", CorrelationId = "corr-bp-0398" },
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req6Id, Action = "Approved", PerformedBy = financeManager2, PerformedAt = now.AddDays(-3).AddHours(1), PreviousStatus = "Pending", NewStatus = "PartiallyApproved", Details = "Batch validated — amounts match payroll file", IpAddress = "10.0.4.11", CorrelationId = "corr-bp-0398" },
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req6Id, Action = "Approved", PerformedBy = financeDirector, PerformedAt = now.AddDays(-3).AddHours(4), PreviousStatus = "PartiallyApproved", NewStatus = "Approved", Details = "Final approval — within budget allocation", IpAddress = "10.0.4.20", CorrelationId = "corr-bp-0398" },
-
-            // req7 — Submitted → Approved
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req7Id, Action = "Submitted", PerformedBy = maker1, PerformedAt = now.AddDays(-5), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for WalletAdjustment/WA-2026-1055", IpAddress = "10.0.1.50", CorrelationId = "corr-wa-1055" },
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req7Id, Action = "Approved", PerformedBy = opsManager, PerformedAt = now.AddDays(-5).AddHours(2), PreviousStatus = "Pending", NewStatus = "Approved", Details = "Refund confirmed — failed top-up verified in payment logs", IpAddress = "10.0.5.40", CorrelationId = "corr-wa-1055" },
-
-            // req8 — Submitted → Rejected
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req8Id, Action = "Submitted", PerformedBy = maker2, PerformedAt = now.AddDays(-7), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for ManualReversal/MR-2026-0028", IpAddress = "10.0.2.15", CorrelationId = "corr-mr-0028" },
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req8Id, Action = "Rejected", PerformedBy = treasuryOfficer, PerformedAt = now.AddDays(-6).AddHours(3), PreviousStatus = "Pending", NewStatus = "Rejected", Details = "Insufficient evidence — chargeback process should be used instead", IpAddress = "10.0.6.30", CorrelationId = "corr-mr-0028" },
-
-            // req9 — Submitted → Expired
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req9Id, Action = "Submitted", PerformedBy = maker3, PerformedAt = now.AddDays(-10), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for BulkPayout/BP-2026-0310", IpAddress = "10.0.3.22", CorrelationId = "corr-bp-0310" },
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req9Id, Action = "Expired", PerformedBy = "System", PerformedAt = now.AddDays(-8), PreviousStatus = "Pending", NewStatus = "Expired", Details = "Request expired after 48h timeout", IpAddress = "", CorrelationId = "corr-bp-0310" },
-
-            // req10 — Submitted
-            new() { Id = Guid.NewGuid(), ApprovalRequestId = req10Id, Action = "Submitted", PerformedBy = maker1, PerformedAt = now.AddMinutes(-30), PreviousStatus = "", NewStatus = "Pending", Details = "Approval request submitted for SettlementOverride/SO-2026-0015", IpAddress = "10.0.1.50", CorrelationId = "corr-so-0015" }
-        };
-
-        await context.ApprovalAuditLogs.AddRangeAsync(auditLogs);
-
-        // ═══════════════════════════════════════════
-        // 6. POLICY AUDIT LOGS
-        // ═══════════════════════════════════════════
-
-        var policyAuditLogs = new List<PolicyAuditLog>
-        {
-            new()
-            {
-                Id = Guid.NewGuid(),
-                PolicyId = bulkPayoutPolicyId,
-                Action = "Created",
-                PerformedBy = adminUser,
-                PerformedAt = now.AddDays(-30),
-                PreviousValues = "",
-                NewValues = JsonConvert.SerializeObject(new { EntityType = "BulkPayout", Mode = "Hierarchy", RequiredApprovals = 2, MaxLevel = 2, IsActive = true, RoutingRules = new[] { new { ApprovalLevel = 1, AllowedRole = "finance-manager" }, new { ApprovalLevel = 2, AllowedRole = "finance-director" } } }),
-                IpAddress = "10.0.0.1"
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                PolicyId = walletAdjPolicyId,
-                Action = "Created",
-                PerformedBy = adminUser,
-                PerformedAt = now.AddDays(-28),
-                PreviousValues = "",
-                NewValues = JsonConvert.SerializeObject(new { EntityType = "WalletAdjustment", Mode = "Single", RequiredApprovals = 1, MaxLevel = 1, IsActive = true, RoutingRules = new[] { new { ApprovalLevel = 1, AllowedRole = "ops-manager" }, new { ApprovalLevel = 1, AllowedRole = "ops-lead" } } }),
-                IpAddress = "10.0.0.1"
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                PolicyId = manualReversalPolicyId,
-                Action = "Created",
-                PerformedBy = adminUser,
-                PerformedAt = now.AddDays(-25),
-                PreviousValues = "",
-                NewValues = JsonConvert.SerializeObject(new { EntityType = "ManualReversal", Mode = "Multi", RequiredApprovals = 2, MaxLevel = 1, IsActive = true, RoutingRules = new[] { new { ApprovalLevel = 1, AllowedRole = "finance-manager" }, new { ApprovalLevel = 1, AllowedRole = "treasury-officer" } } }),
-                IpAddress = "10.0.0.1"
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                PolicyId = floatAdjPolicyId,
-                Action = "Created",
-                PerformedBy = adminUser,
-                PerformedAt = now.AddDays(-20),
-                PreviousValues = "",
-                NewValues = JsonConvert.SerializeObject(new { EntityType = "FloatAdjustment", Mode = "Single", RequiredApprovals = 1, MaxLevel = 1, IsActive = true, RoutingRules = new[] { new { ApprovalLevel = 1, AllowedRole = "treasury-officer" } } }),
-                IpAddress = "10.0.0.1"
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                PolicyId = settlementPolicyId,
-                Action = "Created",
-                PerformedBy = adminUser,
-                PerformedAt = now.AddDays(-15),
-                PreviousValues = "",
-                NewValues = JsonConvert.SerializeObject(new { EntityType = "SettlementOverride", Mode = "Hierarchy", RequiredApprovals = 3, MaxLevel = 3, IsActive = true, RoutingRules = new[] { new { ApprovalLevel = 1, AllowedRole = "ops-lead" }, new { ApprovalLevel = 2, AllowedRole = "finance-manager" }, new { ApprovalLevel = 3, AllowedRole = "compliance-officer" } } }),
-                IpAddress = "10.0.0.1"
-            }
-        };
-
-        await context.PolicyAuditLogs.AddRangeAsync(policyAuditLogs);
-        await context.SaveChangesAsync();
-
-        logger.LogInformation("Seed data complete: {Policies} policies, {Rules} routing rules, {Requests} requests, {Decisions} decisions, {AuditLogs} audit logs, {PolicyAuditLogs} policy audit logs",
-            policies.Count, routingRules.Count, requests.Count, decisions.Count, auditLogs.Count, policyAuditLogs.Count);
+                EntityType = p.EntityType.ToString(),
+                Mode = p.Mode.ToString(),
+                p.RequiredApprovals,
+                p.MaxLevel,
+                p.IsActive
+            }),
+            IpAddress = "10.0.0.1"
+        }).ToList();
     }
 }

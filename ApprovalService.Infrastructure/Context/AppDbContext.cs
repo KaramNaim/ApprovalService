@@ -1,5 +1,7 @@
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using ApprovalService.Domain.Models;
+using ApprovalService.Infrastructure.Messaging.Saga;
 
 namespace ApprovalService.Infrastructure.Context;
 
@@ -24,6 +26,15 @@ public partial class AppDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        // MassTransit outbox + inbox
+        modelBuilder.AddInboxStateEntity();
+        modelBuilder.AddOutboxMessageEntity();
+        modelBuilder.AddOutboxStateEntity();
+
+        // MassTransit saga state
+        new ApprovalRequestSagaStateMap().Configure(modelBuilder);
+
         OnModelCreatingPartial(modelBuilder);
     }
 
