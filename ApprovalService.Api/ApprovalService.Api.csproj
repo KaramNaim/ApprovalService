@@ -9,7 +9,6 @@
     <ProjectReference Include="..\ApprovalService.Application\ApprovalService.Application.csproj" />
     <ProjectReference Include="..\ApprovalService.Infrastructure\ApprovalService.Infrastructure.csproj" />
     <ProjectReference Include="..\ApprovalService.Contracts\ApprovalService.Contracts.csproj" />
-    <ProjectReference Include="..\..\PG.Auth.Client\PG.Auth.Client\PG.Auth.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +27,7 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.15.0" />
     <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.15.1" />
     <PackageReference Include="OpenTelemetry.ResourceDetectors.AWS" Version="1.4.0-beta.1" />
+    <PackageReference Include="PG.Auth.Client" Version="1.0.0" />
     <PackageReference Include="SharpGrip.FluentValidation.AutoValidation.Mvc" Version="1.5.0" />
     <PackageReference Include="Scalar.AspNetCore" Version="2.12.47" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
