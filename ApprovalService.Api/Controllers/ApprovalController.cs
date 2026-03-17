@@ -1,18 +1,18 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using ApprovalService.Api.Common;
+using ApprovalService.Api.Common.Authorization;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Common;
 using ApprovalService.Domain.Enums;
-using PG.Auth.Client.CurrentUser;
+using PG.Authentication.Client.CurrentUser;
+using PG.Authorization.Client.Attributes;
 
 namespace ApprovalService.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[Authorize]
 public class ApprovalController(IApprovalService service, ICurrentUser currentUser) : ControllerBase
 {
     private readonly IApprovalService _service = service;
@@ -21,6 +21,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestApprove)]
     public async Task<IActionResult> Approve(ApproveRequestModel model, CancellationToken cancellationToken)
     {
         model.DecidedByUserId = _currentUser.UserId!;
@@ -35,6 +36,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestReject)]
     public async Task<IActionResult> Reject(RejectRequestModel model, CancellationToken cancellationToken)
     {
         model.DecidedByUserId = _currentUser.UserId!;
@@ -49,6 +51,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestCancel)]
     public async Task<IActionResult> Cancel(CancelRequestModel model, CancellationToken cancellationToken)
     {
         model.CancelledByUserId = _currentUser.UserId!;
@@ -60,6 +63,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpGet]
     [Route("[action]")]
     [EnableRateLimiting("read")]
+    [RequirePermission(ApprovalPermissions.RequestRead)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await _service.GetById(id, cancellationToken);
@@ -69,6 +73,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpGet]
     [Route("[action]")]
     [EnableRateLimiting("read")]
+    [RequirePermission(ApprovalPermissions.RequestListPending)]
     public async Task<IActionResult> GetPending(ApprovalEntityType? entityType = null, int pageIndex = 0, int pageSize = 20, CancellationToken cancellationToken = default)
     {
         var result = await _service.GetPending(entityType, pageIndex, pageSize, cancellationToken);
@@ -78,6 +83,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpGet]
     [Route("[action]")]
     [EnableRateLimiting("read")]
+    [RequirePermission(ApprovalPermissions.RequestReadHistory)]
     public async Task<IActionResult> GetHistory(Guid approvalRequestId, CancellationToken cancellationToken)
     {
         var result = await _service.GetHistory(approvalRequestId, cancellationToken);
@@ -87,6 +93,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpGet]
     [Route("[action]")]
     [EnableRateLimiting("read")]
+    [RequirePermission(ApprovalPermissions.RequestList)]
     public async Task<IActionResult> GetListSSR(string request, CancellationToken cancellationToken)
     {
         var result = await _service.GetListSSR(request, cancellationToken);
@@ -96,6 +103,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestComment)]
     public async Task<IActionResult> AddComment(AddCommentModel model, CancellationToken cancellationToken)
     {
         model.UserId = _currentUser.UserId!;
@@ -106,6 +114,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpGet]
     [Route("[action]")]
     [EnableRateLimiting("read")]
+    [RequirePermission(ApprovalPermissions.RequestReadComments)]
     public async Task<IActionResult> GetComments(Guid approvalRequestId, CancellationToken cancellationToken)
     {
         var result = await _service.GetComments(approvalRequestId, cancellationToken);
@@ -115,6 +124,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestDelegate)]
     public async Task<IActionResult> Delegate(DelegateRequestModel model, CancellationToken cancellationToken)
     {
         model.FromUserId = _currentUser.UserId!;
@@ -125,6 +135,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestReassign)]
     public async Task<IActionResult> Reassign(ReassignRequestModel model, CancellationToken cancellationToken)
     {
         model.ReassignedByUserId = _currentUser.UserId!;
@@ -135,6 +146,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestBulkApprove)]
     public async Task<IActionResult> BulkApprove(BulkApproveRequestModel model, CancellationToken cancellationToken)
     {
         model.DecidedByUserId = _currentUser.UserId!;
@@ -149,6 +161,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [HttpPost]
     [Route("[action]")]
     [EnableRateLimiting("write")]
+    [RequirePermission(ApprovalPermissions.RequestBulkReject)]
     public async Task<IActionResult> BulkReject(BulkRejectRequestModel model, CancellationToken cancellationToken)
     {
         model.DecidedByUserId = _currentUser.UserId!;

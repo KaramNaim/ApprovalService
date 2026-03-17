@@ -2,7 +2,7 @@ using ApprovalService.Api.Common.Middleware;
 using ApprovalService.Api.Common.Registration;
 using ApprovalService.Infrastructure.Context;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using PG.Auth.Client.Extensions;
+using PG.Authentication.Client.Extensions;
 using Scalar.AspNetCore;
 using Serilog;
 

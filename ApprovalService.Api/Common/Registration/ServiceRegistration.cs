@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using MassTransit;
@@ -14,7 +15,9 @@ using ApprovalService.Infrastructure.Context;
 using ApprovalService.Infrastructure.Messaging.Consumers;
 using ApprovalService.Infrastructure.Messaging.Publishers;
 using ApprovalService.Infrastructure.Messaging.Saga;
-using PG.Auth.Client.Extensions;
+using PG.Authentication.Client.Extensions;
+using PG.Authorization.Client.Extensions;
+using ApprovalService.Api.Common.Authorization;
 using ApprovalService.Infrastructure.Messaging.Filters;
 using IIntegrationEventPublisher = ApprovalService.Application.Interfaces.IIntegrationEventPublisher;
 using System.Reflection;
@@ -91,13 +94,32 @@ public static class ServiceRegistration
             });
         });
 
-        // Authentication (PG.Auth.Client - opaque token via gRPC + Redis cache)
+        // Authentication (PG.Authentication.Client - opaque token via gRPC + Redis cache)
         services.AddPGAuth(configuration);
         services.AddStackExchangeRedisCache(options =>
         {
             options.Configuration = configuration.GetConnectionString("Redis");
             options.InstanceName = "approval-service:";
         });
+
+        // Authorization (PG.Authorization.Client - permission-based access control)
+        var authzEnabled = configuration.GetValue<bool>("PGAuthorization:Enabled");
+        if (authzEnabled)
+        {
+            services.AddPGAuthorization(opts =>
+            {
+                opts.ServiceUrl = configuration["PGAuthorization:ServiceUrl"]!;
+                opts.CacheTtlMinutes = configuration.GetValue<int>("PGAuthorization:CacheTtlMinutes");
+                opts.ServiceName = configuration["PGAuthorization:ServiceName"];
+            });
+        }
+        else
+        {
+            services.AddSingleton<IAuthorizationPolicyProvider, BypassPermissionPolicyProvider>();
+        }
+
+        services.AddHttpClient();
+        services.AddHostedService<PermissionRegistrationService>();
 
         // OpenAPI
         services.AddOpenApiDocument(document =>
