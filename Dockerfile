@@ -8,7 +8,6 @@ ARG BUILD_CONFIGURATION=Release
 ARG CODEARTIFACT_TOKEN
 WORKDIR /src
 
-COPY ["nuget.config", "./"]
 COPY ["Directory.Build.props", "./"]
 COPY ["ApprovalService.Api/ApprovalService.Api.csproj", "ApprovalService.Api/"]
 COPY ["ApprovalService.Application/ApprovalService.Application.csproj", "ApprovalService.Application/"]
@@ -16,9 +15,9 @@ COPY ["ApprovalService.Domain/ApprovalService.Domain.csproj", "ApprovalService.D
 COPY ["ApprovalService.Infrastructure/ApprovalService.Infrastructure.csproj", "ApprovalService.Infrastructure/"]
 COPY ["ApprovalService.Contracts/ApprovalService.Contracts.csproj", "ApprovalService.Contracts/"]
 
-RUN sed -i "s|%CODEARTIFACT_TOKEN%|${CODEARTIFACT_TOKEN}|g" nuget.config \
-    && dotnet restore "ApprovalService.Api/ApprovalService.Api.csproj" \
-    && rm -f nuget.config
+RUN dotnet nuget add source "https://paymentgateway-domain-355615052648.d.codeartifact.eu-west-3.amazonaws.com/nuget/dotnet-packages/v3/index.json" \
+    --name codeartifact --username aws --password "${CODEARTIFACT_TOKEN}" --store-password-in-clear-text \
+    && dotnet restore "ApprovalService.Api/ApprovalService.Api.csproj"
 
 COPY . .
 WORKDIR "/src/ApprovalService.Api"
