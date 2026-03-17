@@ -5,23 +5,28 @@ EXPOSE 8081
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
+ARG CODEARTIFACT_TOKEN
 WORKDIR /src
 
+COPY ["nuget.config", "./"]
 COPY ["Directory.Build.props", "./"]
 COPY ["ApprovalService.Api/ApprovalService.Api.csproj", "ApprovalService.Api/"]
 COPY ["ApprovalService.Application/ApprovalService.Application.csproj", "ApprovalService.Application/"]
 COPY ["ApprovalService.Domain/ApprovalService.Domain.csproj", "ApprovalService.Domain/"]
 COPY ["ApprovalService.Infrastructure/ApprovalService.Infrastructure.csproj", "ApprovalService.Infrastructure/"]
 COPY ["ApprovalService.Contracts/ApprovalService.Contracts.csproj", "ApprovalService.Contracts/"]
-RUN dotnet restore "ApprovalService.Api/ApprovalService.Api.csproj"
+
+RUN sed -i "s|%CODEARTIFACT_TOKEN%|${CODEARTIFACT_TOKEN}|g" nuget.config \
+    && dotnet restore "ApprovalService.Api/ApprovalService.Api.csproj" \
+    && rm -f nuget.config
 
 COPY . .
 WORKDIR "/src/ApprovalService.Api"
-RUN dotnet build "ApprovalService.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
+RUN dotnet build "ApprovalService.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build --no-restore
 
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "ApprovalService.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "ApprovalService.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM base AS final
 WORKDIR /app
