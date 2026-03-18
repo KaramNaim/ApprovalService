@@ -17,6 +17,7 @@ public class ApprovalPolicyServiceTests
     private readonly ILogger<ApprovalPolicyService> _logger;
     private readonly IPolicyAuditLogWriter _auditLogWriter;
     private readonly ApprovalPolicyService _sut;
+    private readonly IUserContext _userContext = new TestUserContext();
 
     public ApprovalPolicyServiceTests()
     {
@@ -41,7 +42,7 @@ public class ApprovalPolicyServiceTests
         var dbSet = TestDbSetFactory.CreateMockDbSet(new List<Domain.Models.ApprovalPolicy>());
         _context.ApprovalPolicies.Returns(dbSet);
 
-        var result = await _sut.Update(model, "test-user");
+        var result = await _sut.Update(model, _userContext);
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.EntityNotFound.ToString());
@@ -53,7 +54,7 @@ public class ApprovalPolicyServiceTests
         var dbSet = TestDbSetFactory.CreateMockDbSet(new List<Domain.Models.ApprovalPolicy>());
         _context.ApprovalPolicies.Returns(dbSet);
 
-        var result = await _sut.SetActive(Guid.NewGuid(), true, "test-user");
+        var result = await _sut.SetActive(Guid.NewGuid(), true, _userContext);
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.EntityNotFound.ToString());

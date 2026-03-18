@@ -9,6 +9,7 @@ using ApprovalService.Domain.Enums;
 using ApprovalService.Domain.Interfaces.Common;
 using ApprovalService.Domain.Models;
 
+
 namespace ApprovalService.Application.Services;
 
 public class ApprovalPolicyService : IApprovalPolicyService
@@ -27,7 +28,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         _auditLogWriter = auditLogWriter;
     }
 
-    public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model, string performedBy, string? ipAddress = null, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<Guid>> Create(CreateApprovalPolicyModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         // Check for overlapping active policy with same entity type and amount range
         var overlapping = await _context.ApprovalPolicies
@@ -45,7 +46,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.Id = Guid.NewGuid();
         policy.IsActive = true;
         policy.CreatedOn = DateTime.UtcNow;
-        policy.CreatedBy = Guid.TryParse(performedBy, out var createdByGuid) ? createdByGuid : null;
+        policy.CreatedBy = Guid.TryParse(userContext.UserId, out var createdByGuid) ? createdByGuid : null;
 
         // Map routing rules
         foreach (var rule in model.RoutingRules)
@@ -63,16 +64,16 @@ public class ApprovalPolicyService : IApprovalPolicyService
 
         await _context.ApprovalPolicies.AddAsync(policy, cancellationToken);
 
-        await _auditLogWriter.WriteAsync(policy.Id, "Created", performedBy, null, policy, ipAddress);
+        await _auditLogWriter.WriteAsync(policy.Id, "Created", userContext.UserId, null, policy, userContext.IpAddress);
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Approval policy {PolicyId} created for {EntityType} by {PerformedBy}", policy.Id, model.EntityType, performedBy);
+        _logger.LogInformation("Approval policy {PolicyId} created for {EntityType} by {PerformedBy}", policy.Id, model.EntityType, userContext.UserId);
 
         return ResponseModel<Guid>.IsSuccess(policy.Id);
     }
 
-    public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model, string performedBy, string? ipAddress = null, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<bool>> Update(UpdateApprovalPolicyModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var policy = await _context.ApprovalPolicies
             .Include(p => p.RoutingRules)
@@ -90,7 +91,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         policy.MaxAmount = model.MaxAmount;
         policy.EscalationThresholdHours = model.EscalationThresholdHours;
         policy.ModifiedOn = DateTime.UtcNow;
-        policy.ModifiedBy = Guid.TryParse(performedBy, out var modifiedByGuid) ? modifiedByGuid : null;
+        policy.ModifiedBy = Guid.TryParse(userContext.UserId, out var modifiedByGuid) ? modifiedByGuid : null;
 
         // Replace routing rules
         _context.ApprovalRoutingRules.RemoveRange(policy.RoutingRules);
@@ -107,7 +108,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
             });
         }
 
-        await _auditLogWriter.WriteAsync(policy.Id, "Updated", performedBy, previousState, policy, ipAddress);
+        await _auditLogWriter.WriteAsync(policy.Id, "Updated", userContext.UserId, previousState, policy, userContext.IpAddress);
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -140,7 +141,7 @@ public class ApprovalPolicyService : IApprovalPolicyService
         return ResponseModel<List<ApprovalPolicyDetailsModel>>.IsSuccess(dtos);
     }
 
-    public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive, string performedBy, string? ipAddress = null, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<bool>> SetActive(Guid id, bool isActive, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var policy = await _context.ApprovalPolicies.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
@@ -151,10 +152,10 @@ public class ApprovalPolicyService : IApprovalPolicyService
 
         policy.IsActive = isActive;
         policy.ModifiedOn = DateTime.UtcNow;
-        policy.ModifiedBy = Guid.TryParse(performedBy, out var modifiedByGuid) ? modifiedByGuid : null;
+        policy.ModifiedBy = Guid.TryParse(userContext.UserId, out var modifiedByGuid) ? modifiedByGuid : null;
 
         var action = isActive ? "Activated" : "Deactivated";
-        await _auditLogWriter.WriteAsync(policy.Id, action, performedBy, previousState, policy, ipAddress);
+        await _auditLogWriter.WriteAsync(policy.Id, action, userContext.UserId, previousState, policy, userContext.IpAddress);
 
         await _context.SaveChangesAsync(cancellationToken);
 

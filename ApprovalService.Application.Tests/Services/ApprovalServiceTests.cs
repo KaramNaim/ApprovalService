@@ -46,15 +46,14 @@ public class ApprovalServiceTests
         var model = new ApproveRequestModel
         {
             ApprovalRequestId = Guid.NewGuid(),
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
         };
+        var userContext = new TestUserContext { UserId = "checker-1" };
 
         var dbSet = TestDbSetFactory.CreateMockDbSet(new List<ApprovalRequest>());
         _context.ApprovalRequests.Returns(dbSet);
 
-        var result = await _sut.Approve(model);
+        var result = await _sut.Approve(model, userContext);
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.EntityNotFound.ToString());
@@ -78,15 +77,14 @@ public class ApprovalServiceTests
         var model = new ApproveRequestModel
         {
             ApprovalRequestId = requestId,
-            DecidedByUserId = "user-A",
-            DecidedByRole = "Approver",
             Level = 1
         };
+        var userContext = new TestUserContext { UserId = "user-A", PrimaryRole = "Approver" };
 
         var dbSet = TestDbSetFactory.CreateMockDbSet(new List<ApprovalRequest> { request });
         _context.ApprovalRequests.Returns(dbSet);
 
-        var result = await _sut.Approve(model);
+        var result = await _sut.Approve(model, userContext);
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.MakerCheckerViolation.ToString());
@@ -102,16 +100,15 @@ public class ApprovalServiceTests
         var model = new RejectRequestModel
         {
             ApprovalRequestId = Guid.NewGuid(),
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1,
             Reason = "Not authorized"
         };
+        var userContext = new TestUserContext { UserId = "checker-1" };
 
         var dbSet = TestDbSetFactory.CreateMockDbSet(new List<ApprovalRequest>());
         _context.ApprovalRequests.Returns(dbSet);
 
-        var result = await _sut.Reject(model);
+        var result = await _sut.Reject(model, userContext);
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.EntityNotFound.ToString());

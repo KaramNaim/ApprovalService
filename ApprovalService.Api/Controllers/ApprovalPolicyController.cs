@@ -2,21 +2,21 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using ApprovalService.Api.Common;
 using ApprovalService.Api.Common.Authorization;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Common;
 using ApprovalService.Domain.Enums;
-using PG.Authentication.Client.CurrentUser;
 using PG.Authorization.Client.Attributes;
 
 namespace ApprovalService.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class ApprovalPolicyController(IApprovalPolicyService service, ICurrentUser currentUser) : ControllerBase
+public class ApprovalPolicyController(IApprovalPolicyService service, IUserContext userContext) : ControllerBase
 {
     private readonly IApprovalPolicyService _service = service;
-    private readonly ICurrentUser _currentUser = currentUser;
+    private readonly IUserContext _userContext = userContext;
 
     [HttpPost]
     [Route("[action]")]
@@ -24,7 +24,7 @@ public class ApprovalPolicyController(IApprovalPolicyService service, ICurrentUs
     [RequirePermission(ApprovalPermissions.PolicyCreate)]
     public async Task<IActionResult> Create(CreateApprovalPolicyModel model, CancellationToken cancellationToken)
     {
-        var result = await _service.Create(model, _currentUser.UserId!, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+        var result = await _service.Create(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -34,7 +34,7 @@ public class ApprovalPolicyController(IApprovalPolicyService service, ICurrentUs
     [RequirePermission(ApprovalPermissions.PolicyUpdate)]
     public async Task<IActionResult> Update(UpdateApprovalPolicyModel model, CancellationToken cancellationToken)
     {
-        var result = await _service.Update(model, _currentUser.UserId!, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+        var result = await _service.Update(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -64,7 +64,7 @@ public class ApprovalPolicyController(IApprovalPolicyService service, ICurrentUs
     [RequirePermission(ApprovalPermissions.PolicyManage)]
     public async Task<IActionResult> SetActive(Guid id, bool isActive, CancellationToken cancellationToken)
     {
-        var result = await _service.SetActive(id, isActive, _currentUser.UserId!, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+        var result = await _service.SetActive(id, isActive, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 

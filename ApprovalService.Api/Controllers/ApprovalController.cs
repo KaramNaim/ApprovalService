@@ -2,21 +2,21 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using ApprovalService.Api.Common;
 using ApprovalService.Api.Common.Authorization;
+using ApprovalService.Application.Common;
 using ApprovalService.Application.DTO;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Domain.Common;
 using ApprovalService.Domain.Enums;
-using PG.Authentication.Client.CurrentUser;
 using PG.Authorization.Client.Attributes;
 
 namespace ApprovalService.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class ApprovalController(IApprovalService service, ICurrentUser currentUser) : ControllerBase
+public class ApprovalController(IApprovalService service, IUserContext userContext) : ControllerBase
 {
     private readonly IApprovalService _service = service;
-    private readonly ICurrentUser _currentUser = currentUser;
+    private readonly IUserContext _userContext = userContext;
 
     [HttpPost]
     [Route("[action]")]
@@ -24,12 +24,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestApprove)]
     public async Task<IActionResult> Approve(ApproveRequestModel model, CancellationToken cancellationToken)
     {
-        model.DecidedByUserId = _currentUser.UserId!;
-        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
-        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        model.SessionId = _currentUser.SessionId;
-        model.UserRoles = _currentUser.Roles.ToList();
-        var result = await _service.Approve(model, cancellationToken);
+        var result = await _service.Approve(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -39,12 +34,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestReject)]
     public async Task<IActionResult> Reject(RejectRequestModel model, CancellationToken cancellationToken)
     {
-        model.DecidedByUserId = _currentUser.UserId!;
-        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
-        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        model.SessionId = _currentUser.SessionId;
-        model.UserRoles = _currentUser.Roles.ToList();
-        var result = await _service.Reject(model, cancellationToken);
+        var result = await _service.Reject(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -54,9 +44,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestCancel)]
     public async Task<IActionResult> Cancel(CancelRequestModel model, CancellationToken cancellationToken)
     {
-        model.CancelledByUserId = _currentUser.UserId!;
-        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var result = await _service.Cancel(model, cancellationToken);
+        var result = await _service.Cancel(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -106,8 +94,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestComment)]
     public async Task<IActionResult> AddComment(AddCommentModel model, CancellationToken cancellationToken)
     {
-        model.UserId = _currentUser.UserId!;
-        var result = await _service.AddComment(model, cancellationToken);
+        var result = await _service.AddComment(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -127,8 +114,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestDelegate)]
     public async Task<IActionResult> Delegate(DelegateRequestModel model, CancellationToken cancellationToken)
     {
-        model.FromUserId = _currentUser.UserId!;
-        var result = await _service.Delegate(model, cancellationToken);
+        var result = await _service.Delegate(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -138,8 +124,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestReassign)]
     public async Task<IActionResult> Reassign(ReassignRequestModel model, CancellationToken cancellationToken)
     {
-        model.ReassignedByUserId = _currentUser.UserId!;
-        var result = await _service.Reassign(model, cancellationToken);
+        var result = await _service.Reassign(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -149,12 +134,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestBulkApprove)]
     public async Task<IActionResult> BulkApprove(BulkApproveRequestModel model, CancellationToken cancellationToken)
     {
-        model.DecidedByUserId = _currentUser.UserId!;
-        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
-        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
-        model.SessionId = _currentUser.SessionId ?? string.Empty;
-        model.UserRoles = _currentUser.Roles.ToList();
-        var result = await _service.BulkApprove(model, cancellationToken);
+        var result = await _service.BulkApprove(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 
@@ -164,12 +144,7 @@ public class ApprovalController(IApprovalService service, ICurrentUser currentUs
     [RequirePermission(ApprovalPermissions.RequestBulkReject)]
     public async Task<IActionResult> BulkReject(BulkRejectRequestModel model, CancellationToken cancellationToken)
     {
-        model.DecidedByUserId = _currentUser.UserId!;
-        model.DecidedByRole = _currentUser.Roles.FirstOrDefault() ?? string.Empty;
-        model.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
-        model.SessionId = _currentUser.SessionId ?? string.Empty;
-        model.UserRoles = _currentUser.Roles.ToList();
-        var result = await _service.BulkReject(model, cancellationToken);
+        var result = await _service.BulkReject(model, _userContext, cancellationToken);
         return ToActionResult(result);
     }
 

@@ -12,8 +12,6 @@ public class RejectRequestValidatorTests
     private static RejectRequestModel CreateValidModel() => new()
     {
         ApprovalRequestId = Guid.NewGuid(),
-        DecidedByUserId = "checker-1",
-        DecidedByRole = "Approver",
         Level = 1,
         Reason = "Not authorized for this amount"
     };

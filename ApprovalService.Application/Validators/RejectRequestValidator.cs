@@ -10,12 +10,6 @@ public class RejectRequestValidator : AbstractValidator<RejectRequestModel>
         RuleFor(x => x.ApprovalRequestId)
             .NotEmpty().WithMessage("ApprovalRequestId is required.");
 
-        RuleFor(x => x.DecidedByUserId)
-            .NotEmpty().WithMessage("DecidedByUserId is required.");
-
-        RuleFor(x => x.DecidedByRole)
-            .NotEmpty().WithMessage("DecidedByRole is required.");
-
         RuleFor(x => x.Reason)
             .NotEmpty().WithMessage("Reason is required for rejection.");
 

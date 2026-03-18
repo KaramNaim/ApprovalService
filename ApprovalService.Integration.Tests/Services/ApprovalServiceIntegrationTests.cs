@@ -45,6 +45,9 @@ public class ApprovalServiceIntegrationTests : IDisposable
         _context.Dispose();
     }
 
+    private static IUserContext CreateUserContext(string userId = "checker-1", string role = "Approver") =>
+        new TestUserContext { UserId = userId, PrimaryRole = role, Roles = [role] };
+
     #region Submit
 
     [Fact]
@@ -129,12 +132,10 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var approveModel = new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
         };
 
-        var result = await _sut.Approve(approveModel);
+        var result = await _sut.Approve(approveModel, CreateUserContext());
 
         result.Success.Should().BeTrue();
 
@@ -152,12 +153,11 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var approveModel = new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = model.RequestedByUserId,
-            DecidedByRole = "Approver",
             Level = 1
         };
+        var userContext = CreateUserContext(model.RequestedByUserId);
 
-        var result = await _sut.Approve(approveModel);
+        var result = await _sut.Approve(approveModel, userContext);
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.MakerCheckerViolation.ToString());
@@ -170,12 +170,10 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var approveModel = new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
         };
 
-        await _sut.Approve(approveModel);
+        await _sut.Approve(approveModel, CreateUserContext());
 
         var logs = _context.ApprovalAuditLogs
             .Where(l => l.ApprovalRequestId == submitResult.Result)
@@ -197,13 +195,11 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var rejectModel = new RejectRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1,
             Reason = "Suspicious amount"
         };
 
-        var result = await _sut.Reject(rejectModel);
+        var result = await _sut.Reject(rejectModel, CreateUserContext());
 
         result.Success.Should().BeTrue();
 
@@ -220,19 +216,15 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, CreateUserContext());
 
         var rejectResult = await _sut.Reject(new RejectRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-2",
-            DecidedByRole = "Approver",
             Level = 1,
             Reason = "Too late"
-        });
+        }, CreateUserContext("checker-2"));
 
         rejectResult.Success.Should().BeFalse();
         rejectResult.Message.Should().Be(Error.TerminalState.ToString());
@@ -250,10 +242,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, CreateUserContext());
 
         var result = await _sut.GetById(submitResult.Result);
 
@@ -287,10 +277,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submit1.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, CreateUserContext());
 
         var result = await _sut.GetPending();
 
@@ -324,10 +312,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, CreateUserContext());
 
         var result = await _sut.GetHistory(submitResult.Result);
 
@@ -362,20 +348,16 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, CreateUserContext());
         var afterFirst = await _context.ApprovalRequests.FindAsync(submitResult.Result);
         afterFirst!.Status.Should().Be(ApprovalStatus.PartiallyApproved);
 
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-2",
-            DecidedByRole = "SeniorApprover",
             Level = 1
-        });
+        }, CreateUserContext("checker-2", "SeniorApprover"));
         var afterSecond = await _context.ApprovalRequests.FindAsync(submitResult.Result);
         afterSecond!.Status.Should().Be(ApprovalStatus.Approved);
         afterSecond.CompletedAt.Should().NotBeNull();
@@ -393,10 +375,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, CreateUserContext());
 
         await _eventPublisher.Received(1).PublishAsync(
             Arg.Is<ApprovalApproved>(e =>
@@ -426,10 +406,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, CreateUserContext());
 
         // Only 1 of 2 approvals — should NOT publish ApprovalApproved
         await _eventPublisher.DidNotReceive().PublishAsync(
@@ -445,11 +423,9 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Reject(new RejectRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1,
             Reason = "Fraudulent"
-        });
+        }, CreateUserContext());
 
         await _eventPublisher.Received(1).PublishAsync(
             Arg.Is<ApprovalRejected>(e =>
@@ -479,22 +455,19 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _context.SaveChangesAsync();
 
         var submitResult = await _sut.Submit(CreateSubmitModel(entityId: "dup-test"));
+        var userContext = CreateUserContext();
 
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, userContext);
 
         var duplicateResult = await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1
-        });
+        }, userContext);
 
         duplicateResult.Success.Should().BeFalse();
         duplicateResult.Message.Should().Be(Error.DuplicateApproval.ToString());
@@ -512,11 +485,9 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Reject(new RejectRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "checker-1",
-            DecidedByRole = "Approver",
             Level = 1,
             Reason = "Suspicious"
-        });
+        }, CreateUserContext());
 
         var logs = _context.ApprovalAuditLogs
             .Where(l => l.ApprovalRequestId == submitResult.Result)
@@ -554,10 +525,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "supervisor-1",
-            DecidedByRole = "Supervisor",
             Level = 1
-        });
+        }, CreateUserContext("supervisor-1", "Supervisor"));
         var afterL1 = await _context.ApprovalRequests.FindAsync(submitResult.Result);
         afterL1!.Status.Should().Be(ApprovalStatus.PartiallyApproved);
         afterL1.CurrentLevel.Should().Be(1);
@@ -566,10 +535,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "manager-1",
-            DecidedByRole = "Manager",
             Level = 2
-        });
+        }, CreateUserContext("manager-1", "Manager"));
         var afterL2 = await _context.ApprovalRequests.FindAsync(submitResult.Result);
         afterL2!.Status.Should().Be(ApprovalStatus.PartiallyApproved);
         afterL2.CurrentLevel.Should().Be(2);
@@ -578,10 +545,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "finance-head-1",
-            DecidedByRole = "FinanceHead",
             Level = 3
-        });
+        }, CreateUserContext("finance-head-1", "FinanceHead"));
         var afterL3 = await _context.ApprovalRequests.FindAsync(submitResult.Result);
         afterL3!.Status.Should().Be(ApprovalStatus.Approved);
         afterL3.CompletedAt.Should().NotBeNull();
@@ -614,10 +579,8 @@ public class ApprovalServiceIntegrationTests : IDisposable
         var result = await _sut.Approve(new ApproveRequestModel
         {
             ApprovalRequestId = submitResult.Result,
-            DecidedByUserId = "manager-1",
-            DecidedByRole = "Manager",
             Level = 2
-        });
+        }, CreateUserContext("manager-1", "Manager"));
 
         result.Success.Should().BeFalse();
         result.Message.Should().Be(Error.InvalidStateTransition.ToString());

@@ -12,8 +12,6 @@ public class ApproveRequestValidatorTests
     private static ApproveRequestModel CreateValidModel() => new()
     {
         ApprovalRequestId = Guid.NewGuid(),
-        DecidedByUserId = "checker-1",
-        DecidedByRole = "Approver",
         Level = 1
     };
 
@@ -31,28 +29,6 @@ public class ApproveRequestValidatorTests
         model.ApprovalRequestId = Guid.Empty;
         var result = _validator.TestValidate(model);
         result.ShouldHaveValidationErrorFor(x => x.ApprovalRequestId);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void DecidedByUserId_WhenEmpty_FailsValidation(string userId)
-    {
-        var model = CreateValidModel();
-        model.DecidedByUserId = userId;
-        var result = _validator.TestValidate(model);
-        result.ShouldHaveValidationErrorFor(x => x.DecidedByUserId);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void DecidedByRole_WhenEmpty_FailsValidation(string role)
-    {
-        var model = CreateValidModel();
-        model.DecidedByRole = role;
-        var result = _validator.TestValidate(model);
-        result.ShouldHaveValidationErrorFor(x => x.DecidedByRole);
     }
 
     [Fact]

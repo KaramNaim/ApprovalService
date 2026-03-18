@@ -102,7 +102,7 @@ public class ApprovalService : IApprovalService
         return ResponseModel<Guid>.IsSuccess(request.Id);
     }
 
-    public async Task<ResponseModel<bool>> Approve(ApproveRequestModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<bool>> Approve(ApproveRequestModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .Include(r => r.Decisions)
@@ -113,28 +113,28 @@ public class ApprovalService : IApprovalService
 
         // Routing rule authorization
         var isAuthorized = await _routingRuleValidator.IsAuthorizedAsync(
-            request.EntityType, model.Level, model.UserRoles);
+            request.EntityType, model.Level, userContext.Roles);
 
         if (!isAuthorized)
         {
             _logger.LogWarning("User {UserId} not authorized to approve request {ApprovalRequestId} at level {Level}",
-                model.DecidedByUserId, request.Id, model.Level);
+                userContext.UserId, request.Id, model.Level);
             return ResponseModel<bool>.IsError(Error.ApproverNotAuthorized);
         }
 
         var previousStatus = request.Status.ToString();
         var result = request.AddDecision(
-            model.DecidedByUserId, model.DecidedByRole,
+            userContext.UserId, userContext.PrimaryRole,
             DecisionType.Approved, model.Level,
-            model.Reason, model.IpAddress ?? string.Empty, model.SessionId ?? string.Empty);
+            model.Reason, userContext.IpAddress ?? string.Empty, userContext.SessionId ?? string.Empty);
 
         if (result != Error.None)
             return ResponseModel<bool>.IsError(result);
 
         // Audit log
-        await _auditLogWriter.WriteAsync(request.Id, "Approved", model.DecidedByUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Approved", userContext.UserId,
             previousStatus, request.Status.ToString(),
-            model.Reason, model.IpAddress, request.CorrelationId);
+            model.Reason, userContext.IpAddress, request.CorrelationId);
 
         // Publish event BEFORE SaveChanges so MassTransit Outbox captures it
         // in the same DB transaction — ensuring atomicity (no lost events)
@@ -147,7 +147,7 @@ public class ApprovalService : IApprovalService
                 ApprovalRequestId = request.Id,
                 EntityType = request.EntityType.ToString(),
                 EntityId = request.EntityId,
-                ApprovedBy = model.DecidedByUserId,
+                ApprovedBy = userContext.UserId,
                 RequestedByUserId = request.RequestedByUserId,
                 Amount = request.Amount,
                 Currency = request.Currency,
@@ -168,7 +168,7 @@ public class ApprovalService : IApprovalService
                 ApprovalRequestId = request.Id,
                 EntityType = request.EntityType.ToString(),
                 EntityId = request.EntityId,
-                ApprovedBy = model.DecidedByUserId,
+                ApprovedBy = userContext.UserId,
                 CurrentApprovals = request.Decisions.Count(d => d.Decision == DecisionType.Approved),
                 RequiredApprovals = request.RequiredApprovals,
                 RequestedByUserId = request.RequestedByUserId,
@@ -194,12 +194,12 @@ public class ApprovalService : IApprovalService
         }
 
         _logger.LogInformation("Approval request {ApprovalRequestId} approved by {UserId}. Status: {Status}",
-            request.Id, model.DecidedByUserId, request.Status);
+            request.Id, userContext.UserId, request.Status);
 
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<bool>> Reject(RejectRequestModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<bool>> Reject(RejectRequestModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .Include(r => r.Decisions)
@@ -210,28 +210,28 @@ public class ApprovalService : IApprovalService
 
         // Routing rule authorization
         var isAuthorized = await _routingRuleValidator.IsAuthorizedAsync(
-            request.EntityType, model.Level, model.UserRoles);
+            request.EntityType, model.Level, userContext.Roles);
 
         if (!isAuthorized)
         {
             _logger.LogWarning("User {UserId} not authorized to reject request {ApprovalRequestId} at level {Level}",
-                model.DecidedByUserId, request.Id, model.Level);
+                userContext.UserId, request.Id, model.Level);
             return ResponseModel<bool>.IsError(Error.ApproverNotAuthorized);
         }
 
         var previousStatus = request.Status.ToString();
         var result = request.AddDecision(
-            model.DecidedByUserId, model.DecidedByRole,
+            userContext.UserId, userContext.PrimaryRole,
             DecisionType.Rejected, model.Level,
-            model.Reason, model.IpAddress ?? string.Empty, model.SessionId ?? string.Empty);
+            model.Reason, userContext.IpAddress ?? string.Empty, userContext.SessionId ?? string.Empty);
 
         if (result != Error.None)
             return ResponseModel<bool>.IsError(result);
 
         // Audit log
-        await _auditLogWriter.WriteAsync(request.Id, "Rejected", model.DecidedByUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Rejected", userContext.UserId,
             previousStatus, request.Status.ToString(),
-            model.Reason, model.IpAddress, request.CorrelationId);
+            model.Reason, userContext.IpAddress, request.CorrelationId);
 
         // Publish event BEFORE SaveChanges so MassTransit Outbox captures it
         // in the same DB transaction — ensuring atomicity (no lost events)
@@ -240,7 +240,7 @@ public class ApprovalService : IApprovalService
             ApprovalRequestId = request.Id,
             EntityType = request.EntityType.ToString(),
             EntityId = request.EntityId,
-            RejectedBy = model.DecidedByUserId,
+            RejectedBy = userContext.UserId,
             Reason = model.Reason ?? string.Empty,
             RequestedByUserId = request.RequestedByUserId,
             Amount = request.Amount,
@@ -263,12 +263,12 @@ public class ApprovalService : IApprovalService
         }
 
         _logger.LogInformation("Approval request {ApprovalRequestId} rejected by {UserId}. Reason: {Reason}",
-            request.Id, model.DecidedByUserId, model.Reason);
+            request.Id, userContext.UserId, model.Reason);
 
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<bool>> Cancel(CancelRequestModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<bool>> Cancel(CancelRequestModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .FirstOrDefaultAsync(r => r.Id == model.ApprovalRequestId, cancellationToken);
@@ -277,15 +277,15 @@ public class ApprovalService : IApprovalService
             return ResponseModel<bool>.IsError(Error.EntityNotFound);
 
         var previousStatus = request.Status.ToString();
-        var result = request.Cancel(model.CancelledByUserId);
+        var result = request.Cancel(userContext.UserId);
 
         if (result != Error.None)
             return ResponseModel<bool>.IsError(result);
 
         // Audit log
-        await _auditLogWriter.WriteAsync(request.Id, "Cancelled", model.CancelledByUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Cancelled", userContext.UserId,
             previousStatus, request.Status.ToString(),
-            model.Reason, model.IpAddress, request.CorrelationId);
+            model.Reason, userContext.IpAddress, request.CorrelationId);
 
         // Publish event BEFORE SaveChanges so MassTransit Outbox captures it
         await _eventPublisher.PublishAsync(new ApprovalCancelled
@@ -293,7 +293,7 @@ public class ApprovalService : IApprovalService
             ApprovalRequestId = request.Id,
             EntityType = request.EntityType.ToString(),
             EntityId = request.EntityId,
-            CancelledByUserId = model.CancelledByUserId,
+            CancelledByUserId = userContext.UserId,
             Reason = model.Reason,
             RequestedByUserId = request.RequestedByUserId,
             Amount = request.Amount,
@@ -316,7 +316,7 @@ public class ApprovalService : IApprovalService
         }
 
         _logger.LogInformation("Approval request {ApprovalRequestId} cancelled by {UserId}. Reason: {Reason}",
-            request.Id, model.CancelledByUserId, model.Reason);
+            request.Id, userContext.UserId, model.Reason);
 
         return ResponseModel<bool>.IsSuccess(true);
     }
@@ -441,7 +441,7 @@ public class ApprovalService : IApprovalService
             });
     }
 
-    public async Task<ResponseModel<Guid>> AddComment(AddCommentModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<Guid>> AddComment(AddCommentModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var exists = await _context.ApprovalRequests
             .AsNoTracking()
@@ -454,7 +454,7 @@ public class ApprovalService : IApprovalService
         {
             Id = Guid.NewGuid(),
             ApprovalRequestId = model.ApprovalRequestId,
-            UserId = model.UserId,
+            UserId = userContext.UserId,
             Message = model.Message,
             CreatedAt = DateTime.UtcNow
         };
@@ -463,7 +463,7 @@ public class ApprovalService : IApprovalService
         await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Comment {CommentId} added to approval request {ApprovalRequestId} by {UserId}",
-            comment.Id, model.ApprovalRequestId, model.UserId);
+            comment.Id, model.ApprovalRequestId, userContext.UserId);
 
         return ResponseModel<Guid>.IsSuccess(comment.Id);
     }
@@ -494,7 +494,7 @@ public class ApprovalService : IApprovalService
         return ResponseModel<List<CommentDetailsModel>>.IsSuccess(comments);
     }
 
-    public async Task<ResponseModel<bool>> Delegate(DelegateRequestModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<bool>> Delegate(DelegateRequestModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .AsNoTracking()
@@ -506,7 +506,7 @@ public class ApprovalService : IApprovalService
         if (request.IsTerminal)
             return ResponseModel<bool>.IsError(Error.TerminalState);
 
-        if (string.Equals(model.FromUserId, model.ToUserId, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(userContext.UserId, model.ToUserId, StringComparison.OrdinalIgnoreCase))
             return ResponseModel<bool>.IsError(Error.CannotDelegateToSelf);
 
         if (string.Equals(request.RequestedByUserId, model.ToUserId, StringComparison.OrdinalIgnoreCase))
@@ -516,7 +516,7 @@ public class ApprovalService : IApprovalService
         {
             Id = Guid.NewGuid(),
             ApprovalRequestId = model.ApprovalRequestId,
-            FromUserId = model.FromUserId,
+            FromUserId = userContext.UserId,
             ToUserId = model.ToUserId,
             Reason = model.Reason,
             DelegatedAt = DateTime.UtcNow
@@ -524,20 +524,20 @@ public class ApprovalService : IApprovalService
 
         await _context.ApprovalDelegations.AddAsync(delegation, cancellationToken);
 
-        await _auditLogWriter.WriteAsync(request.Id, "Delegated", model.FromUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Delegated", userContext.UserId,
             request.Status.ToString(), request.Status.ToString(),
-            $"Delegated from {model.FromUserId} to {model.ToUserId}. Reason: {model.Reason}",
+            $"Delegated from {userContext.UserId} to {model.ToUserId}. Reason: {model.Reason}",
             null, request.CorrelationId);
 
         await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Approval request {ApprovalRequestId} delegated from {FromUserId} to {ToUserId}",
-            model.ApprovalRequestId, model.FromUserId, model.ToUserId);
+            model.ApprovalRequestId, userContext.UserId, model.ToUserId);
 
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<bool>> Reassign(ReassignRequestModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<bool>> Reassign(ReassignRequestModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var request = await _context.ApprovalRequests
             .AsNoTracking()
@@ -556,7 +556,7 @@ public class ApprovalService : IApprovalService
         {
             Id = Guid.NewGuid(),
             ApprovalRequestId = model.ApprovalRequestId,
-            FromUserId = model.ReassignedByUserId,
+            FromUserId = userContext.UserId,
             ToUserId = model.NewApproverUserId,
             Reason = model.Reason,
             DelegatedAt = DateTime.UtcNow
@@ -564,7 +564,7 @@ public class ApprovalService : IApprovalService
 
         await _context.ApprovalDelegations.AddAsync(delegation, cancellationToken);
 
-        await _auditLogWriter.WriteAsync(request.Id, "Reassigned", model.ReassignedByUserId,
+        await _auditLogWriter.WriteAsync(request.Id, "Reassigned", userContext.UserId,
             request.Status.ToString(), request.Status.ToString(),
             $"Reassigned to {model.NewApproverUserId}. Reason: {model.Reason}",
             null, request.CorrelationId);
@@ -572,12 +572,12 @@ public class ApprovalService : IApprovalService
         await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Approval request {ApprovalRequestId} reassigned to {NewApproverUserId} by {ReassignedBy}",
-            model.ApprovalRequestId, model.NewApproverUserId, model.ReassignedByUserId);
+            model.ApprovalRequestId, model.NewApproverUserId, userContext.UserId);
 
         return ResponseModel<bool>.IsSuccess(true);
     }
 
-    public async Task<ResponseModel<BulkOperationResultModel>> BulkApprove(BulkApproveRequestModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<BulkOperationResultModel>> BulkApprove(BulkApproveRequestModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var results = new List<BulkOperationItemResult>();
 
@@ -586,16 +586,11 @@ public class ApprovalService : IApprovalService
             var approveModel = new ApproveRequestModel
             {
                 ApprovalRequestId = requestId,
-                DecidedByUserId = model.DecidedByUserId,
-                DecidedByRole = model.DecidedByRole,
                 Level = model.Level,
-                Reason = model.Reason,
-                IpAddress = model.IpAddress,
-                SessionId = model.SessionId,
-                UserRoles = model.UserRoles
+                Reason = model.Reason
             };
 
-            var result = await Approve(approveModel, cancellationToken);
+            var result = await Approve(approveModel, userContext, cancellationToken);
 
             results.Add(new BulkOperationItemResult
             {
@@ -617,7 +612,7 @@ public class ApprovalService : IApprovalService
         return ResponseModel<BulkOperationResultModel>.IsSuccess(bulkResult);
     }
 
-    public async Task<ResponseModel<BulkOperationResultModel>> BulkReject(BulkRejectRequestModel model, CancellationToken cancellationToken = default)
+    public async Task<ResponseModel<BulkOperationResultModel>> BulkReject(BulkRejectRequestModel model, IUserContext userContext, CancellationToken cancellationToken = default)
     {
         var results = new List<BulkOperationItemResult>();
 
@@ -626,16 +621,11 @@ public class ApprovalService : IApprovalService
             var rejectModel = new RejectRequestModel
             {
                 ApprovalRequestId = requestId,
-                DecidedByUserId = model.DecidedByUserId,
-                DecidedByRole = model.DecidedByRole,
                 Level = model.Level,
-                Reason = model.Reason,
-                IpAddress = model.IpAddress,
-                SessionId = model.SessionId,
-                UserRoles = model.UserRoles
+                Reason = model.Reason
             };
 
-            var result = await Reject(rejectModel, cancellationToken);
+            var result = await Reject(rejectModel, userContext, cancellationToken);
 
             results.Add(new BulkOperationItemResult
             {

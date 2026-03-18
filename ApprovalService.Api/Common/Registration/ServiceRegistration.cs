@@ -6,6 +6,7 @@ using SharpGrip.FluentValidation.AutoValidation.Mvc.Extensions;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
+using ApprovalService.Api.Common;
 using ApprovalService.Application.Common;
 using ApprovalService.Application.Interfaces;
 using ApprovalService.Application.Services;
@@ -19,6 +20,7 @@ using PG.Authentication.Client.Extensions;
 using PG.Authorization.Client.Extensions;
 using ApprovalService.Api.Common.Authorization;
 using ApprovalService.Infrastructure.Messaging.Filters;
+using PG.Authentication.Client.CurrentUser;
 using IIntegrationEventPublisher = ApprovalService.Application.Interfaces.IIntegrationEventPublisher;
 using System.Reflection;
 
@@ -45,6 +47,22 @@ public static class ServiceRegistration
 
         // Integration Event Publisher
         services.AddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();
+
+        // User Context (populated per-request from ICurrentUser + HttpContext)
+        services.AddHttpContextAccessor();
+        services.AddScoped<IUserContext>(sp =>
+        {
+            var currentUser = sp.GetRequiredService<ICurrentUser>();
+            var httpContext = sp.GetRequiredService<IHttpContextAccessor>().HttpContext;
+            return new HttpUserContext
+            {
+                UserId = currentUser.UserId ?? string.Empty,
+                PrimaryRole = currentUser.Roles.FirstOrDefault() ?? string.Empty,
+                SessionId = currentUser.SessionId,
+                IpAddress = httpContext?.Connection.RemoteIpAddress?.ToString(),
+                Roles = currentUser.Roles.ToList()
+            };
+        });
 
         // MassTransit + RabbitMQ
         var rabbitHost = configuration["RabbitMq:Host"] ?? "localhost";
