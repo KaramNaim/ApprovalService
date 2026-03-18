@@ -20,8 +20,14 @@ RUN dotnet nuget add source \
     --name codeartifact \
     --username aws \
     --password $CODEARTIFACT_TOKEN \
-    --store-password-in-clear-text \
-    && dotnet restore "/src/ApprovalService.slnx"
+    --store-password-in-clear-text 
+
+# Restore each project individually
+RUN dotnet restore "ApprovalService.Contracts/ApprovalService.Contracts.csproj" \
+ && dotnet restore "ApprovalService.Domain/ApprovalService.Domain.csproj" \
+ && dotnet restore "ApprovalService.Application/ApprovalService.Application.csproj" \
+ && dotnet restore "ApprovalService.Infrastructure/ApprovalService.Infrastructure.csproj" \
+ && dotnet restore "ApprovalService.Api/ApprovalService.Api.csproj"
 
 COPY . .
 WORKDIR "/src/ApprovalService.Api"
