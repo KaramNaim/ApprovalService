@@ -14,13 +14,6 @@ ARG AWS_SECRET_ACCESS_KEY
 ARG AWS_REGION=eu-west-3
 WORKDIR /src
 
-# Install AWS CLI (needed for codeartifact login)
-RUN apt-get update && apt-get install -y curl unzip \
-    && curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
-    && unzip awscliv2.zip \
-    && ./aws/install \
-    && rm -rf awscliv2.zip aws
-
 # Configure AWS CLI
 RUN aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID \
     && aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY \
