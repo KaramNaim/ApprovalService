@@ -21,7 +21,7 @@ RUN dotnet nuget add source \
     --username aws \
     --password $CODEARTIFACT_TOKEN \
     --store-password-in-clear-text \
-    && dotnet restore "ApprovalService.Api/ApprovalService.Api.csproj"
+    && dotnet restore "/src/ApprovalService.sln"
 
 COPY . .
 WORKDIR "/src/ApprovalService.Api"
