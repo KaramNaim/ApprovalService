@@ -15,8 +15,12 @@ COPY ["ApprovalService.Domain/ApprovalService.Domain.csproj", "ApprovalService.D
 COPY ["ApprovalService.Infrastructure/ApprovalService.Infrastructure.csproj", "ApprovalService.Infrastructure/"]
 COPY ["ApprovalService.Contracts/ApprovalService.Contracts.csproj", "ApprovalService.Contracts/"]
 
-RUN dotnet nuget add source "https://paymentgateway-domain-355615052648.d.codeartifact.eu-west-3.amazonaws.com/nuget/dotnet-packages/v3/index.json" \
-    # --name codeartifact --username aws --password "${CODEARTIFACT_TOKEN}" --store-password-in-clear-text \
+RUN dotnet nuget add source \
+    "https://paymentgateway-domain-355615052648.d.codeartifact.eu-west-3.amazonaws.com/nuget/dotnet-packages/v3/index.json" \
+    --name codeartifact \
+    --username aws \
+    --password $CODEARTIFACT_TOKEN \
+    --store-password-in-clear-text \
     && dotnet restore "ApprovalService.Api/ApprovalService.Api.csproj"
 
 COPY . .
